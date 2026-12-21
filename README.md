@@ -20,7 +20,7 @@ Hệ thống thi cho đào tạo nội bộ, chạy trên Cloudflare Workers và
 
 **Nhân viên (员工):** mở liên kết, nhập họ tên, trả lời hết rồi nộp bài. Kết quả và lời giải câu sai hiện ngay. Bấm **Làm lại** để làm lượt mới.
 
-**Đổi ngôn ngữ (切换语言):** nút **中文 / Tiếng Việt** ở góc trên bên phải mỗi trang. Lần đầu mở, trang theo ngôn ngữ của trình duyệt. Chỉ dịch giao diện, thông báo và tiêu đề cột CSV; tên đề, câu hỏi và lời giải giữ nguyên như người soạn đã nhập.
+**Đổi ngôn ngữ (切换语言):** nút **中文 / Tiếng Việt** ở góc trên bên phải mỗi trang. Lần đầu mở, trang theo ngôn ngữ của trình duyệt. Tên đề, câu hỏi, lựa chọn, lời giải và CSV đổi theo nếu người soạn đã nhập **Bản tiếng Trung** (中文版本) trước khi phát hành; phần nào chưa có thì hiện nội dung gốc. Hệ thống không tự dịch.
 
 ## Quy tắc / 规则
 
@@ -115,7 +115,7 @@ Claude viết code và hướng dẫn các bước. Các gợi ý được kiể
 |---|---|
 | Thêm, sửa, xóa câu hỏi | Tạo một câu thử trong `/admin`, sửa rồi xóa |
 | Hai đề tách biệt | Phát hành đề A và B, mỗi đề 3 câu khác nhau, mở từng liên kết |
-| Không lộ đáp án trước khi nộp | F12 → Network, xem phản hồi `/api/exams/<mã đề>`: chỉ có `id`, `text`, `options` |
+| Không lộ đáp án trước khi nộp | F12 → Network, xem phản hồi `/api/exams/<mã đề>`: chỉ có câu hỏi và lựa chọn, không có `answer`, `accepted`, `explanation` |
 | Chấm điểm và xếp hạng | Đề A: An 3/3, Bình 2/3 rồi 3/3. Kết quả phải là hạng 1, 1, 3 và 66.7% |
 | CSV khớp trang quản trị | Xuất CSV đề A, so họ tên, giờ, điểm, tỷ lệ và hạng |
 | Phân quyền | Mở `/api/admin/exams` khi chưa đăng nhập: phải nhận lỗi 401 |

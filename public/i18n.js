@@ -22,9 +22,19 @@ export function say(el, vi, attribute) {
 		el.setAttribute(`data-vi-${attribute}`, vi);
 		el.setAttribute(attribute, t(vi));
 	} else {
+		delete el.dataset.zh;
 		el.dataset.vi = vi;
 		el.textContent = t(vi);
 	}
+	return el;
+}
+
+// Hiện nội dung do quản trị viên soạn. Không có bản tiếng Trung thì giữ bản gốc.
+// frame ghép nội dung vào một câu của giao diện, ví dụ (text) => `Lời giải: ${text}`.
+export function sayContent(el, original, zh, frame) {
+	el.dataset.vi = frame ? frame(original) : original;
+	el.dataset.zh = frame ? toChinese(frame(zh || original)) : zh || original;
+	el.textContent = lang === "zh" ? el.dataset.zh : el.dataset.vi;
 	return el;
 }
 
@@ -34,7 +44,9 @@ toggle.className = "lang";
 
 function refresh() {
 	document.documentElement.lang = lang === "zh" ? "zh-CN" : "vi";
-	for (const el of document.querySelectorAll("[data-vi]")) say(el, el.dataset.vi);
+	for (const el of document.querySelectorAll("[data-vi]")) {
+		el.textContent = lang === "zh" ? (el.dataset.zh ?? toChinese(el.dataset.vi)) : el.dataset.vi;
+	}
 	for (const name of ATTRIBUTES) {
 		for (const el of document.querySelectorAll(`[data-vi-${name}]`)) say(el, el.getAttribute(`data-vi-${name}`), name);
 	}

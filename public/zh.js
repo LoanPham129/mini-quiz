@@ -83,7 +83,14 @@ export const ZH = {
 	"Không tìm thấy câu hỏi.": "未找到题目。",
 	'Câu này đang nằm trong đề nháp "{}". Hãy bỏ câu khỏi đề đó trước.': "该题目已用于草稿“{}”，请先将其从草稿中移除。",
 
+	"Bản tiếng Trung (không bắt buộc)": "中文版本（选填）",
+	"Hiện khi người xem chọn 中文. Để trống cả phần này thì dùng nội dung gốc.": "切换到中文时显示。全部留空则显示原文。",
+	"Các lựa chọn (mỗi dòng một lựa chọn, đúng thứ tự ở trên)": "选项（每行一个，顺序与上方一致）",
+	"Chưa có bản tiếng Trung": "暂无中文版本",
+	"Bản tiếng Trung cần đủ {} lựa chọn, mỗi dòng một lựa chọn.": "中文版本需要填写 {} 个选项，每行一个。",
+
 	// Đề thi
+	"Tên đề tiếng Trung (không bắt buộc)": "中文考试名称（选填）",
 	"Đề thi và kết quả": "考试与成绩",
 	"Tạo đề thi": "创建考试",
 	"Sửa bản nháp": "编辑草稿",
@@ -135,6 +142,10 @@ const LABELS = {
 	"lời giải": "解析",
 	"đáp án được chấp nhận": "可接受的答案",
 	"tên đề": "考试名称",
+	"nội dung câu hỏi tiếng Trung": "中文题目内容",
+	"lựa chọn tiếng Trung": "中文选项",
+	"lời giải tiếng Trung": "中文解析",
+	"tên đề tiếng Trung": "中文考试名称",
 	...Object.fromEntries([..."ABCDEF"].map((c) => [`lựa chọn ${c}`, `选项 ${c}`])),
 };
 

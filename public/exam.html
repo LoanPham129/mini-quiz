@@ -22,7 +22,7 @@
 
 	<script type="module">
 		import { $, add, api } from "/common.js";
-		import { say } from "/i18n.js";
+		import { say, sayContent } from "/i18n.js";
 
 		const examUrl = `/api/exams/${encodeURIComponent(new URLSearchParams(location.search).get("id") || "0")}`;
 		let questions = [];
@@ -36,22 +36,19 @@
 			try {
 				const exam = await api(examUrl);
 				questions = exam.questions;
-				// Tên đề do quản trị viên đặt nên không dịch.
-				for (const el of [$("title"), document.querySelector("title")]) {
-					delete el.dataset.vi;
-					el.textContent = exam.title;
-				}
+				for (const el of [$("title"), document.querySelector("title")]) sayContent(el, exam.title, exam.titleZh);
 				const firstText = questions.findIndex((q) => !q.options.length);
 				questions.forEach((q, i) => {
 					// Chỉ chia phần khi đề có cả hai loại câu.
 					if (firstText > 0 && i === 0) say(add($("questions"), "h2"), "Phần 1: Trắc nghiệm");
 					if (firstText > 0 && i === firstText) say(add($("questions"), "h2"), "Phần 2: Tự luận");
 					const box = add($("questions"), "fieldset", "", { id: `q${q.id}` });
-					add(box, "legend", `${i + 1}. ${q.text}`);
+					sayContent(add(box, "legend"), q.text, q.zh?.text, (text) => `${i + 1}. ${text}`);
 					q.options.forEach((text, value) => {
 						const label = add(box, "label");
 						add(label, "input", "", { type: "radio", name: q.id, value });
-						label.append(` ${text}`);
+						label.append(" ");
+						sayContent(add(label, "span"), text, q.zh?.options[value]);
 					});
 					if (!q.options.length) {
 						const input = add(box, "input", "", { type: "text", name: q.id, maxLength: 500, autocomplete: "off" });
@@ -85,10 +82,10 @@
 			if (!r.wrong.length) say(add($("result"), "p"), "Bạn trả lời đúng tất cả!");
 			for (const w of r.wrong) {
 				const box = add($("result"), "div", "", { className: "wrong" });
-				say(add(box, "h3"), `Câu ${w.number}. ${w.text}`);
-				say(add(box, "p"), `Bạn trả lời: ${w.yourAnswer}`);
-				say(add(box, "p"), `Đáp án đúng: ${w.correctAnswer}`);
-				say(add(box, "p"), `Giải thích: ${w.explanation}`);
+				sayContent(add(box, "h3"), w.text, w.zh?.text, (text) => `Câu ${w.number}. ${text}`);
+				sayContent(add(box, "p"), w.yourAnswer, w.zh?.yourAnswer, (text) => `Bạn trả lời: ${text}`);
+				sayContent(add(box, "p"), w.correctAnswer, w.zh?.correctAnswer, (text) => `Đáp án đúng: ${text}`);
+				sayContent(add(box, "p"), w.explanation, w.zh?.explanation, (text) => `Giải thích: ${text}`);
 			}
 			$("retry").hidden = false;
 			$("result").scrollIntoView({ behavior: "smooth" });

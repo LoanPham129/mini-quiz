@@ -31,7 +31,7 @@
 
 	<script type="module">
 		import { $, add, api } from "/common.js";
-		import { say } from "/i18n.js";
+		import { say, sayContent } from "/i18n.js";
 
 		function setButtonsDisabled(disabled) {
 			$("submit").disabled = disabled;
@@ -49,11 +49,12 @@
 				$("questions").textContent = "";
 				questions.forEach((q, i) => {
 					const box = add($("questions"), "fieldset");
-					add(box, "legend", `${i + 1}. ${q.text}`);
+					sayContent(add(box, "legend"), q.text, q.zh.text, (text) => `${i + 1}. ${text}`);
 					for (const [value, text] of Object.entries(q.options)) {
 						const label = add(box, "label");
 						add(label, "input", "", { type: "radio", name: q.id, value });
-						label.append(" " + text);
+						label.append(" ");
+						sayContent(add(label, "span"), text, q.zh.options[value]);
 					}
 				});
 				setButtonsDisabled(false);
@@ -74,10 +75,10 @@
 				if (result.wrong.length === 0) say(add($("result"), "p"), "Bạn trả lời đúng tất cả!");
 				for (const w of result.wrong) {
 					const box = add($("result"), "div", "", { className: "wrong" });
-					add(box, "h3", w.text);
-					say(add(box, "p"), `Bạn chọn: ${w.yourAnswer}`);
-					say(add(box, "p"), `Đáp án đúng: ${w.correctAnswer}`);
-					say(add(box, "p"), `Giải thích: ${w.explanation}`);
+					sayContent(add(box, "h3"), w.text, w.zh.text);
+					sayContent(add(box, "p"), w.yourAnswer, w.zh.yourAnswer, (text) => `Bạn chọn: ${text}`);
+					sayContent(add(box, "p"), w.correctAnswer, w.zh.correctAnswer, (text) => `Đáp án đúng: ${text}`);
+					sayContent(add(box, "p"), w.explanation, w.zh.explanation, (text) => `Giải thích: ${text}`);
 				}
 			} catch (e) {
 				say($("error"), e.message);

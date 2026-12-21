@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import schema from "../migrations/0001_init.sql?raw";
 import samples from "../migrations/0002_sample_questions.sql?raw";
 import textQuestions from "../migrations/0003_text_questions.sql?raw";
+import chinese from "../migrations/0004_chinese_content.sql?raw";
 import worker from "../src";
 import { isCorrect } from "../src/grading.js";
 
@@ -34,8 +35,16 @@ async function publish(cookie, title, questionIds) {
 	return data.id;
 }
 
+// Hai đề phát hành trước khi có bản tiếng Trung; câu trong đề thứ hai không còn khớp với ngân hàng.
+const SNAPSHOT = "json_object('id', id, 'text', text, 'options', json(options), 'answer', answer, 'explanation', explanation, 'accepted', NULL)";
+const OLD_EXAMS = `INSERT INTO exams (id, title, question_ids, questions, created_at, published_at)
+	SELECT 'old1', 'Đề cũ', '[3,1]', json_array(
+		(SELECT ${SNAPSHOT} FROM questions WHERE id = 3), (SELECT ${SNAPSHOT} FROM questions WHERE id = 1)), 1, 1;
+INSERT INTO exams (id, title, question_ids, questions, created_at, published_at)
+	VALUES ('old2', 'Đề cũ 2', '[1]', '[{"id":1,"text":"Khác","options":["a","b"],"answer":0,"explanation":"x","accepted":null}]', 1, 1);`;
+
 beforeAll(async () => {
-	for (const sql of [schema, samples, textQuestions]) {
+	for (const sql of [schema, samples, textQuestions, OLD_EXAMS, chinese]) {
 		const statements = sql.split(/;\s*(?:\r?\n|$)/).filter((s) => s.trim());
 		await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
 	}
@@ -103,7 +112,10 @@ describe("tiêu chí 2: làm bài, xếp hạng, CSV", () => {
 		const examA = (await call("GET", `/exams/${a}`)).data;
 		expect(examA.questions.map((q) => q.id)).toEqual([1, 2, 3]);
 		expect((await call("GET", `/exams/${b}`)).data.questions.map((q) => q.id)).toEqual([4, 5, 6]);
-		for (const q of examA.questions) expect(Object.keys(q).sort()).toEqual(["id", "options", "text"]);
+		for (const q of examA.questions) {
+			expect(Object.keys(q).sort()).toEqual(["id", "options", "text", "zh"]);
+			expect(Object.keys(q.zh).sort()).toEqual(["options", "text"]);
+		}
 
 		expect((await submit(a, "An", { 1: 1, 2: 0, 3: 2 })).data).toMatchObject({ score: 3, total: 3, wrong: [] });
 		const binh = (await submit(a, "Bình", { 1: 0, 2: 0, 3: 2 })).data;
@@ -136,6 +148,8 @@ describe("tiêu chí 2: làm bài, xếp hạng, CSV", () => {
 		const zh = (await call("GET", `/admin/exams/${a}/csv?lang=zh`, undefined, { cookie })).data.trim().split("\r\n");
 		expect(zh).toHaveLength(4);
 		expect(zh[0].startsWith('"排名","姓名","提交时间（GMT+7）","得分","题数","正确率","第 1 题：')).toBe(true);
+		expect(zh[0]).toContain("第 2 题：哪种金属在室温下呈液态？");
+		expect(zh[3]).toContain("A. 汞（Hg） (正确)");
 		expect(zh[3]).toContain("(错误)");
 	});
 
@@ -220,6 +234,53 @@ describe("câu tự luận máy tự chấm", () => {
 		await call("PUT", `/admin/questions/${id}`, choice, { cookie });
 		const list = (await call("GET", "/admin/questions", undefined, { cookie })).data;
 		expect(list.find((x) => x.id === id)).toMatchObject({ ...choice, accepted: null });
+	});
+});
+
+describe("bản tiếng Trung của nội dung", () => {
+	it("bổ sung cho đề đã phát hành, giữ thứ tự và nội dung gốc", async () => {
+		const { questions } = (await call("GET", "/exams/old1")).data;
+		expect(questions.map((q) => q.id)).toEqual([3, 1]);
+		expect(questions[1].text).toContain("độ C");
+		expect(questions[1].zh.text).toContain("摄氏度");
+		expect((await submit("old1", "An", { 3: 2, 1: 1 })).data.score).toBe(2);
+		expect((await call("GET", "/exams/old2")).data.questions).toEqual([{ id: 1, text: "Khác", options: ["a", "b"] }]);
+	});
+
+	it("lưu, phát hành và hiện ở bài thi, lời giải, kết quả", async () => {
+		const cookie = await login();
+		const zh = { text: "题目", options: ["对", "错"], explanation: "解析" };
+		const q = { text: "Hỏi", options: ["đúng", "sai"], answer: 0, explanation: "vì", zh };
+		const { id } = (await call("POST", "/admin/questions", q, { cookie })).data;
+		const bank = (await call("GET", "/admin/questions", undefined, { cookie })).data;
+		expect(bank.find((x) => x.id === id).zh).toEqual(zh);
+
+		const body = { title: "Đề", titleZh: "试卷", questionIds: [id] };
+		const exam = (await call("POST", "/admin/exams", body, { cookie })).data.id;
+		await call("PUT", `/admin/exams/${exam}`, { ...body, titleZh: "新试卷" }, { cookie });
+		await call("POST", `/admin/exams/${exam}/publish`, undefined, { cookie });
+
+		expect((await call("GET", `/exams/${exam}`)).data).toEqual({
+			title: "Đề",
+			titleZh: "新试卷",
+			questions: [{ id, text: "Hỏi", options: ["đúng", "sai"], zh: { text: "题目", options: ["对", "错"] } }],
+		});
+		const { wrong } = (await submit(exam, "An", { [id]: 1 })).data;
+		expect(wrong[0].zh).toEqual({ text: "题目", yourAnswer: "错", correctAnswer: "对", explanation: "解析" });
+		const results = (await call("GET", `/admin/exams/${exam}/results`, undefined, { cookie })).data;
+		expect(results).toMatchObject({ titleZh: "新试卷", questions: [{ text: "Hỏi", zh: "题目" }] });
+		expect(results.rows[0].answers[0]).toEqual({ label: "B. sai", labelZh: "B. 错", correct: false });
+	});
+
+	it.each([
+		{ text: "", options: ["对", "错"], explanation: "x" },
+		{ text: "x", options: ["对"], explanation: "x" },
+		{ text: "x", options: ["对", "对"], explanation: "x" },
+		{ text: "x", options: ["对", "错"], explanation: "" },
+		"x",
+	])("từ chối bản tiếng Trung thiếu hoặc sai %#", async (zh) => {
+		const q = { text: "x", options: ["a", "b"], answer: 0, explanation: "x", zh };
+		expect((await call("POST", "/admin/questions", q, { cookie: await login() })).status).toBe(400);
 	});
 });
 

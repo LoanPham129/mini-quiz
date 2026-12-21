@@ -13,6 +13,8 @@ label { display: block; padding: .4rem 0; cursor: pointer; }
 .field { font-weight: 600; }
 input[type="text"], input[type="password"], select, textarea { display: block; width: 100%; margin-top: .25rem; padding: .55rem .7rem; font: inherit; font-weight: 400; border: 1px solid #9aa5b1; border-radius: 6px; }
 textarea { resize: vertical; }
+details { margin: .5rem 0 1rem; }
+summary { font-weight: 600; color: #1d5fbf; cursor: pointer; }
 
 button, .button { display: inline-block; padding: .55rem 1.1rem; font: inherit; color: #fff; background: #1d5fbf; border: 1px solid #1d5fbf; border-radius: 8px; cursor: pointer; text-decoration: none; }
 button.plain, .button.plain { color: #1d5fbf; background: #fff; }

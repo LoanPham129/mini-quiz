@@ -8,17 +8,32 @@ function readAnswer(q, value) {
 }
 
 async function loadPublished(env, id) {
-	const exam = await env.DB.prepare("SELECT title, questions FROM exams WHERE id = ? AND published_at IS NOT NULL")
+	const exam = await env.DB.prepare("SELECT title, title_zh, questions FROM exams WHERE id = ? AND published_at IS NOT NULL")
 		.bind(id)
 		.first();
 	if (!exam) throw new HttpError(404, "Không tìm thấy đề thi. Vui lòng kiểm tra lại liên kết.");
-	return { title: exam.title, questions: JSON.parse(exam.questions) };
+	return { title: exam.title, titleZh: exam.title_zh, questions: JSON.parse(exam.questions) };
 }
 
 export async function getExam(env, id) {
-	const { title, questions } = await loadPublished(env, id);
+	const { title, titleZh, questions } = await loadPublished(env, id);
 	// Không gửi đáp án và lời giải trước khi nộp bài. Câu tự luận có options rỗng.
-	return json({ title, questions: questions.map(({ id, text, options }) => ({ id, text, options })) });
+	const visible = ({ text, options }) => ({ text, options });
+	return json({
+		title,
+		titleZh,
+		questions: questions.map((q) => ({ id: q.id, ...visible(q), zh: q.zh ? visible(q.zh) : undefined })),
+	});
+}
+
+// content là câu gốc hoặc bản tiếng Trung của câu đó.
+function explain(q, answer, content) {
+	return {
+		text: content.text,
+		yourAnswer: q.accepted ? answer : content.options[answer],
+		correctAnswer: q.accepted ? q.accepted.join(" / ") : content.options[q.answer],
+		explanation: content.explanation,
+	};
 }
 
 export async function submitExam(request, env, examId) {
@@ -41,10 +56,8 @@ export async function submitExam(request, env, examId) {
 			: [
 					{
 						number: i + 1,
-						text: q.text,
-						yourAnswer: q.accepted ? answers[i] : q.options[answers[i]],
-						correctAnswer: q.accepted ? q.accepted.join(" / ") : q.options[q.answer],
-						explanation: q.explanation,
+						...explain(q, answers[i], q),
+						zh: q.zh ? explain(q, answers[i], q.zh) : undefined,
 					},
 				],
 	);

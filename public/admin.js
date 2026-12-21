@@ -1,5 +1,5 @@
 import { $, add, api } from "/common.js";
-import { lang, say } from "/i18n.js";
+import { lang, say, sayContent } from "/i18n.js";
 
 const LETTERS = "ABCDEF";
 let questions = [];
@@ -30,18 +30,19 @@ async function run(action, notice = "") {
 
 // Thêm phần tử có chữ của giao diện (được dịch); nội dung do người dùng nhập thì dùng add.
 const addText = (parent, tag, vi, props) => say(add(parent, tag, "", props), vi);
+const addContent = (parent, tag, original, zh, frame, props) => sayContent(add(parent, tag, "", props), original, zh, frame);
 
 function button(parent, vi, className, onClick) {
 	return addText(parent, "button", vi, { type: "button", className, onclick: onClick });
 }
 
-function confirmAction(text, yes) {
-	say($("confirm-text"), text);
+function confirmAction(yes, original, zh, frame) {
+	sayContent($("confirm-text"), original, zh, frame);
 	say($("confirm-yes"), yes);
-	$("confirm").returnValue = "";
 	$("confirm").showModal();
+	// Nghe nút bấm thay vì sự kiện close, vì close có thể đến chậm. Nhấn Esc thì chỉ đóng hộp thoại.
 	return new Promise((resolve) => {
-		$("confirm").addEventListener("close", () => resolve($("confirm").returnValue === "yes"), { once: true });
+		$("confirm").querySelector("form").onsubmit = (event) => resolve(event.submitter.value === "yes");
 	});
 }
 
@@ -86,6 +87,7 @@ function updateType() {
 	const isText = $("question-type").value === "text";
 	$("choice-fields").hidden = $("choice-fields").disabled = isText;
 	$("text-fields").hidden = $("text-fields").disabled = !isText;
+	$("zh-options-field").hidden = isText;
 }
 
 function fillQuestionForm(q) {
@@ -96,6 +98,10 @@ function fillQuestionForm(q) {
 	$("question-explanation").value = q?.explanation ?? "";
 	$("question-type").value = q?.accepted ? "text" : "choice";
 	$("question-accepted").value = q?.accepted?.join("\n") ?? "";
+	$("zh-text").value = q?.zh?.text ?? "";
+	$("zh-options").value = q?.zh?.options.join("\n") ?? "";
+	$("zh-explanation").value = q?.zh?.explanation ?? "";
+	$("question-zh").open = !!q?.zh;
 	$("options").textContent = "";
 	const options = q && !q.accepted ? q.options : ["", "", ""];
 	options.forEach((text, i) => addOption(text, !q?.accepted && i === q?.answer));
@@ -108,12 +114,14 @@ async function loadQuestions() {
 	$("question-list").textContent = "";
 	for (const q of questions) {
 		const card = add($("question-list"), "div", "", { className: "card" });
-		add(card, "h3", q.text);
-		q.options.forEach((o, i) =>
-			add(card, "p", `${LETTERS[i]}. ${o}${i === q.answer ? " ✓" : ""}`, { className: i === q.answer ? "correct" : "" }),
-		);
+		addContent(card, "h3", q.text, q.zh?.text);
+		q.options.forEach((o, i) => {
+			const frame = (text) => `${LETTERS[i]}. ${text}${i === q.answer ? " ✓" : ""}`;
+			addContent(card, "p", o, q.zh?.options[i], frame, { className: i === q.answer ? "correct" : "" });
+		});
 		if (q.accepted) addText(card, "p", `Tự luận, chấp nhận: ${q.accepted.join(" / ")}`, { className: "correct" });
-		addText(card, "p", `Lời giải: ${q.explanation}`, { className: "muted" });
+		addContent(card, "p", q.explanation, q.zh?.explanation, (text) => `Lời giải: ${text}`, { className: "muted" });
+		if (!q.zh) addText(card, "p", "Chưa có bản tiếng Trung", { className: "muted" });
 		const actions = add(card, "div", "", { className: "row" });
 		button(actions, "Sửa", "plain", () => {
 			fillQuestionForm(q);
@@ -121,7 +129,8 @@ async function loadQuestions() {
 			$("question-text").focus({ preventScroll: true });
 		});
 		button(actions, "Xóa", "danger", async () => {
-			if (!(await confirmAction(`Xóa câu "${q.text}"? Không thể hoàn tác.`, "Xóa"))) return;
+			const frame = (text) => `Xóa câu "${text}"? Không thể hoàn tác.`;
+			if (!(await confirmAction("Xóa", q.text, q.zh?.text, frame))) return;
 			run(async () => {
 				await api(`/api/admin/questions/${q.id}`, "DELETE");
 				if (editingQuestion === q.id) fillQuestionForm();
@@ -131,15 +140,26 @@ async function loadQuestions() {
 	}
 }
 
+const nonEmptyLines = (text) => text.split("\n").filter((line) => line.trim());
+
+function readChinese() {
+	const zh = {
+		text: $("zh-text").value,
+		options: $("question-type").value === "text" ? [] : nonEmptyLines($("zh-options").value),
+		explanation: $("zh-explanation").value,
+	};
+	return zh.text.trim() || zh.options.length || zh.explanation.trim() ? zh : null;
+}
+
 $("question-type").onchange = updateType;
 $("add-option").onclick = () => addOption();
 $("question-cancel").onclick = () => fillQuestionForm();
 $("question-form").onsubmit = (event) => {
 	event.preventDefault();
 	const rows = [...$("options").children];
-	const body = { text: $("question-text").value, explanation: $("question-explanation").value };
+	const body = { text: $("question-text").value, explanation: $("question-explanation").value, zh: readChinese() };
 	if ($("question-type").value === "text") {
-		body.accepted = $("question-accepted").value.split("\n").filter((line) => line.trim());
+		body.accepted = nonEmptyLines($("question-accepted").value);
 	} else {
 		body.options = rows.map((row) => row.children[1].value);
 		body.answer = rows.findIndex((row) => row.children[0].checked);
@@ -163,6 +183,7 @@ function fillExamForm(exam) {
 	say($("exam-heading"), exam ? "Sửa bản nháp" : "Tạo đề thi");
 	$("exam-cancel").hidden = !exam;
 	$("exam-title").value = exam?.title ?? "";
+	$("exam-title-zh").value = exam?.titleZh ?? "";
 	$("picker").textContent = "";
 	if (!questions.length) addText($("picker"), "p", "Chưa có câu hỏi nào trong ngân hàng.");
 	// Danh sách cũ đến mới, để thứ tự trong đề khớp với thứ tự soạn câu.
@@ -174,7 +195,9 @@ function fillExamForm(exam) {
 			checked: !!exam?.questionIds.includes(q.id),
 			onchange: updatePicked,
 		});
-		label.append(` ${q.text} `);
+		label.append(" ");
+		addContent(label, "span", q.text, q.zh?.text);
+		label.append(" ");
 		if (q.accepted) addText(label, "span", "(tự luận)");
 	}
 	updatePicked();
@@ -189,7 +212,7 @@ async function loadExams() {
 	for (const exam of exams) {
 		const card = add($("exam-list"), "div", "", { className: "card" });
 		const head = add(card, "div", "", { className: "row" });
-		add(head, "h3", exam.title);
+		addContent(head, "h3", exam.title, exam.titleZh);
 		addText(head, "span", exam.published ? "Đã phát hành" : "Bản nháp", { className: exam.published ? "badge live" : "badge" });
 		addText(card, "p", `${exam.questionIds.length} câu, ${exam.submissions} lượt nộp`, { className: "muted" });
 		if (exam.published) addPublishedActions(card, exam);
@@ -211,8 +234,8 @@ function addPublishedActions(card, exam) {
 function addDraftActions(card, exam) {
 	const actions = add(card, "div", "", { className: "row" });
 	button(actions, "Phát hành", "", async () => {
-		const text = `Phát hành "${exam.title}"? Sau khi phát hành, đề không sửa hoặc xóa được nữa.`;
-		if (!(await confirmAction(text, "Phát hành"))) return;
+		const frame = (title) => `Phát hành "${title}"? Sau khi phát hành, đề không sửa hoặc xóa được nữa.`;
+		if (!(await confirmAction("Phát hành", exam.title, exam.titleZh, frame))) return;
 		run(async () => {
 			await api(`/api/admin/exams/${exam.id}/publish`, "POST");
 			await loadExams();
@@ -223,7 +246,7 @@ function addDraftActions(card, exam) {
 		$("exam-form").scrollIntoView({ behavior: "smooth" });
 	});
 	button(actions, "Xóa", "danger", async () => {
-		if (!(await confirmAction(`Xóa bản nháp "${exam.title}"?`, "Xóa"))) return;
+		if (!(await confirmAction("Xóa", exam.title, exam.titleZh, (title) => `Xóa bản nháp "${title}"?`))) return;
 		run(async () => {
 			await api(`/api/admin/exams/${exam.id}`, "DELETE");
 			await loadExams();
@@ -236,6 +259,7 @@ $("exam-form").onsubmit = (event) => {
 	event.preventDefault();
 	const body = {
 		title: $("exam-title").value,
+		titleZh: $("exam-title-zh").value.trim(),
 		questionIds: [...$("picker").querySelectorAll(":checked")].map((el) => Number(el.value)),
 	};
 	run(async () => {
@@ -248,8 +272,8 @@ $("exam-form").onsubmit = (event) => {
 // ---------- Kết quả ----------
 
 async function showResults(id) {
-	const { title, questions: texts, rows } = await api(`/api/admin/exams/${id}/results`);
-	say($("results-title"), `Kết quả: ${title}`);
+	const { title, titleZh, questions: heads, rows } = await api(`/api/admin/exams/${id}/results`);
+	sayContent($("results-title"), title, titleZh, (text) => `Kết quả: ${text}`);
 	say($("results-count"), `${rows.length} lượt nộp. Giờ hiển thị theo GMT+7.`);
 	$("csv").href = `/api/admin/exams/${id}/csv`;
 	$("results-table").textContent = "";
@@ -257,7 +281,7 @@ async function showResults(id) {
 	const table = add($("results-table"), "table");
 	const head = add(add(table, "thead"), "tr");
 	for (const text of ["Hạng", "Họ tên", "Thời gian nộp", "Điểm", "Tỷ lệ đúng"]) addText(head, "th", text, { className: "nowrap" });
-	texts.forEach((text, i) => addText(head, "th", `Câu ${i + 1}: ${text}`, { className: "answer" }));
+	heads.forEach((q, i) => addContent(head, "th", q.text, q.zh, (text) => `Câu ${i + 1}: ${text}`, { className: "answer" }));
 
 	const body = add(table, "tbody");
 	for (const r of rows) {
@@ -267,7 +291,10 @@ async function showResults(id) {
 		add(tr, "td", r.submittedAt, { className: "nowrap" });
 		add(tr, "td", `${r.score}/${r.total}`);
 		add(tr, "td", r.percent);
-		for (const a of r.answers) add(tr, "td", `${a.correct ? "✓" : "✗"} ${a.label}`, { className: a.correct ? "correct" : "error" });
+		for (const a of r.answers) {
+			const frame = (label) => `${a.correct ? "✓" : "✗"} ${label}`;
+			addContent(tr, "td", a.label, a.labelZh, frame, { className: a.correct ? "correct" : "error" });
+		}
 	}
 	$("exams").hidden = true;
 	$("results").hidden = false;

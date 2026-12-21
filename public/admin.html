@@ -54,6 +54,19 @@
 			<label class="field"><span data-vi>Lời giải</span>
 				<textarea id="question-explanation" rows="2" maxlength="2000" required></textarea>
 			</label>
+			<details id="question-zh">
+				<summary data-vi>Bản tiếng Trung (không bắt buộc)</summary>
+				<p class="muted" data-vi>Hiện khi người xem chọn 中文. Để trống cả phần này thì dùng nội dung gốc.</p>
+				<label class="field"><span data-vi>Nội dung câu hỏi</span>
+					<textarea id="zh-text" rows="2" maxlength="1000" lang="zh-CN"></textarea>
+				</label>
+				<label class="field" id="zh-options-field"><span data-vi>Các lựa chọn (mỗi dòng một lựa chọn, đúng thứ tự ở trên)</span>
+					<textarea id="zh-options" rows="4" lang="zh-CN"></textarea>
+				</label>
+				<label class="field"><span data-vi>Lời giải</span>
+					<textarea id="zh-explanation" rows="2" maxlength="2000" lang="zh-CN"></textarea>
+				</label>
+			</details>
 			<div class="row">
 				<button data-vi>Lưu câu hỏi</button>
 				<button type="button" class="plain" id="question-cancel" data-vi hidden>Hủy sửa</button>
@@ -68,6 +81,9 @@
 			<h2 id="exam-heading">Tạo đề thi</h2>
 			<label class="field"><span data-vi>Tên đề</span>
 				<input type="text" id="exam-title" maxlength="200" required>
+			</label>
+			<label class="field"><span data-vi>Tên đề tiếng Trung (không bắt buộc)</span>
+				<input type="text" id="exam-title-zh" maxlength="200" lang="zh-CN">
 			</label>
 			<p id="picked" class="field"></p>
 			<div id="picker" class="picker"></div>
