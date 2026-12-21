@@ -20,6 +20,8 @@ Hệ thống thi cho đào tạo nội bộ, chạy trên Cloudflare Workers và
 
 **Nhân viên (员工):** mở liên kết, nhập họ tên, trả lời hết rồi nộp bài. Kết quả và lời giải câu sai hiện ngay. Bấm **Làm lại** để làm lượt mới.
 
+**Đổi ngôn ngữ (切换语言):** nút **中文 / Tiếng Việt** ở góc trên bên phải mỗi trang. Lần đầu mở, trang theo ngôn ngữ của trình duyệt. Chỉ dịch giao diện, thông báo và tiêu đề cột CSV; tên đề, câu hỏi và lời giải giữ nguyên như người soạn đã nhập.
+
 ## Quy tắc / 规则
 
 - Đề đã phát hành không sửa hoặc xóa được. Nội dung được chụp lại lúc phát hành, nên sửa ngân hàng câu hỏi không làm đổi đề và điểm cũ.
@@ -39,6 +41,7 @@ Hệ thống thi cho đào tạo nội bộ, chạy trên Cloudflare Workers và
 | `src/grading.js` | So câu trả lời với đáp án |
 | `src/quiz.js` | Bài mẫu ban đầu |
 | `public/` | Giao diện HTML/CSS/JS thuần |
+| `public/i18n.js`, `public/zh.js` | Nút đổi ngôn ngữ và bản dịch tiếng Trung |
 | `migrations/` | Cấu trúc cơ sở dữ liệu và 6 câu hỏi mẫu |
 | `test/` | Kiểm tra tự động |
 

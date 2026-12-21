@@ -1,4 +1,5 @@
 import { $, add, api } from "/common.js";
+import { lang, say } from "/i18n.js";
 
 const LETTERS = "ABCDEF";
 let questions = [];
@@ -15,24 +16,28 @@ function showLogin() {
 
 // Chạy một thao tác, hiện lỗi hoặc thông báo; hết phiên thì quay về màn hình đăng nhập.
 async function run(action, notice = "") {
-	$("error").textContent = $("notice").textContent = "";
+	say($("error"), "");
+	say($("notice"), "");
 	try {
 		await action();
-		$("notice").textContent = notice;
+		say($("notice"), notice);
 	} catch (e) {
 		if (e.status === 401) showLogin();
-		$("error").textContent = e.message;
+		say($("error"), e.message);
 		$("error").scrollIntoView({ block: "nearest" });
 	}
 }
 
-function button(parent, text, className, onClick) {
-	return add(parent, "button", text, { type: "button", className, onclick: onClick });
+// Thêm phần tử có chữ của giao diện (được dịch); nội dung do người dùng nhập thì dùng add.
+const addText = (parent, tag, vi, props) => say(add(parent, tag, "", props), vi);
+
+function button(parent, vi, className, onClick) {
+	return addText(parent, "button", vi, { type: "button", className, onclick: onClick });
 }
 
 function confirmAction(text, yes) {
-	$("confirm-text").textContent = text;
-	$("confirm-yes").textContent = yes;
+	say($("confirm-text"), text);
+	say($("confirm-yes"), yes);
 	$("confirm").returnValue = "";
 	$("confirm").showModal();
 	return new Promise((resolve) => {
@@ -68,9 +73,9 @@ function updateOptions() {
 	const rows = [...$("options").children];
 	rows.forEach((row, i) => {
 		const [radio, text, remove] = row.children;
-		radio.setAttribute("aria-label", `Đáp án đúng là ${LETTERS[i]}`);
-		text.placeholder = `Lựa chọn ${LETTERS[i]}`;
-		text.setAttribute("aria-label", `Lựa chọn ${LETTERS[i]}`);
+		say(radio, `Đáp án đúng là ${LETTERS[i]}`, "aria-label");
+		say(text, `Lựa chọn ${LETTERS[i]}`, "placeholder");
+		say(text, `Lựa chọn ${LETTERS[i]}`, "aria-label");
 		remove.disabled = rows.length <= 2;
 	});
 	$("add-option").disabled = rows.length >= 6;
@@ -85,7 +90,7 @@ function updateType() {
 
 function fillQuestionForm(q) {
 	editingQuestion = q?.id ?? null;
-	$("question-heading").textContent = q ? "Sửa câu hỏi" : "Thêm câu hỏi";
+	say($("question-heading"), q ? "Sửa câu hỏi" : "Thêm câu hỏi");
 	$("question-cancel").hidden = !q;
 	$("question-text").value = q?.text ?? "";
 	$("question-explanation").value = q?.explanation ?? "";
@@ -99,7 +104,7 @@ function fillQuestionForm(q) {
 
 async function loadQuestions() {
 	questions = await api("/api/admin/questions");
-	$("question-count").textContent = `Ngân hàng câu hỏi (${questions.length})`;
+	say($("question-count"), `Ngân hàng câu hỏi (${questions.length})`);
 	$("question-list").textContent = "";
 	for (const q of questions) {
 		const card = add($("question-list"), "div", "", { className: "card" });
@@ -107,8 +112,8 @@ async function loadQuestions() {
 		q.options.forEach((o, i) =>
 			add(card, "p", `${LETTERS[i]}. ${o}${i === q.answer ? " ✓" : ""}`, { className: i === q.answer ? "correct" : "" }),
 		);
-		if (q.accepted) add(card, "p", `Tự luận, chấp nhận: ${q.accepted.join(" / ")}`, { className: "correct" });
-		add(card, "p", `Lời giải:${q.explanation}`, { className: "muted" });
+		if (q.accepted) addText(card, "p", `Tự luận, chấp nhận: ${q.accepted.join(" / ")}`, { className: "correct" });
+		addText(card, "p", `Lời giải: ${q.explanation}`, { className: "muted" });
 		const actions = add(card, "div", "", { className: "row" });
 		button(actions, "Sửa", "plain", () => {
 			fillQuestionForm(q);
@@ -127,7 +132,7 @@ async function loadQuestions() {
 }
 
 $("question-type").onchange = updateType;
-$("add-option").onclick =() => addOption();
+$("add-option").onclick = () => addOption();
 $("question-cancel").onclick = () => fillQuestionForm();
 $("question-form").onsubmit = (event) => {
 	event.preventDefault();
@@ -150,15 +155,16 @@ $("question-form").onsubmit = (event) => {
 // ---------- Đề thi ----------
 
 function updatePicked() {
-	$("picked").textContent = $("picker").querySelectorAll(":checked").length;
+	say($("picked"), `Chọn câu hỏi (${$("picker").querySelectorAll(":checked").length} câu)`);
 }
 
 function fillExamForm(exam) {
 	editingExam = exam?.id ?? null;
-	$("exam-heading").textContent = exam ? "Sửa bản nháp" : "Tạo đề thi";
+	say($("exam-heading"), exam ? "Sửa bản nháp" : "Tạo đề thi");
 	$("exam-cancel").hidden = !exam;
 	$("exam-title").value = exam?.title ?? "";
-	$("picker").textContent = questions.length ? "" : "Chưa có câu hỏi nào trong ngân hàng.";
+	$("picker").textContent = "";
+	if (!questions.length) addText($("picker"), "p", "Chưa có câu hỏi nào trong ngân hàng.");
 	// Danh sách cũ đến mới, để thứ tự trong đề khớp với thứ tự soạn câu.
 	for (const q of [...questions].reverse()) {
 		const label = add($("picker"), "label");
@@ -168,7 +174,8 @@ function fillExamForm(exam) {
 			checked: !!exam?.questionIds.includes(q.id),
 			onchange: updatePicked,
 		});
-		label.append(` ${q.text}${q.accepted ? " (tự luận)" : ""}`);
+		label.append(` ${q.text} `);
+		if (q.accepted) addText(label, "span", "(tự luận)");
 	}
 	updatePicked();
 }
@@ -177,13 +184,14 @@ async function loadExams() {
 	const [exams, bank] = await Promise.all([api("/api/admin/exams"), api("/api/admin/questions")]);
 	questions = bank;
 	fillExamForm();
-	$("exam-list").textContent = exams.length ? "" : "Chưa có đề nào.";
+	$("exam-list").textContent = "";
+	if (!exams.length) addText($("exam-list"), "p", "Chưa có đề nào.");
 	for (const exam of exams) {
 		const card = add($("exam-list"), "div", "", { className: "card" });
 		const head = add(card, "div", "", { className: "row" });
 		add(head, "h3", exam.title);
-		add(head, "span", exam.published ? "Đã phát hành" : "Bản nháp", { className: exam.published ? "badge live" : "badge" });
-		add(card, "p", `${exam.questionIds.length} câu, ${exam.submissions} lượt nộp`, { className: "muted" });
+		addText(head, "span", exam.published ? "Đã phát hành" : "Bản nháp", { className: exam.published ? "badge live" : "badge" });
+		addText(card, "p", `${exam.questionIds.length} câu, ${exam.submissions} lượt nộp`, { className: "muted" });
 		if (exam.published) addPublishedActions(card, exam);
 		else addDraftActions(card, exam);
 	}
@@ -191,7 +199,9 @@ async function loadExams() {
 
 function addPublishedActions(card, exam) {
 	const url = `${location.origin}/exam?id=${exam.id}`;
-	const line = add(card, "p", "Liên kết thi: ");
+	const line = add(card, "p");
+	addText(line, "span", "Liên kết thi:");
+	line.append(" ");
 	add(line, "a", url, { href: url, target: "_blank", rel: "noopener", className: "link" });
 	const actions = add(card, "div", "", { className: "row" });
 	button(actions, "Xem kết quả", "", () => run(() => showResults(exam.id)));
@@ -239,15 +249,15 @@ $("exam-form").onsubmit = (event) => {
 
 async function showResults(id) {
 	const { title, questions: texts, rows } = await api(`/api/admin/exams/${id}/results`);
-	$("results-title").textContent = `Kết quả: ${title}`;
-	$("results-count").textContent = `${rows.length} lượt nộp. Giờ hiển thị theo GMT+7.`;
+	say($("results-title"), `Kết quả: ${title}`);
+	say($("results-count"), `${rows.length} lượt nộp. Giờ hiển thị theo GMT+7.`);
 	$("csv").href = `/api/admin/exams/${id}/csv`;
 	$("results-table").textContent = "";
 
 	const table = add($("results-table"), "table");
 	const head = add(add(table, "thead"), "tr");
-	for (const text of ["Hạng", "Họ tên", "Thời gian nộp", "Điểm", "Tỷ lệ đúng"]) add(head, "th", text, { className: "nowrap" });
-	texts.forEach((text, i) => add(head, "th", `Câu ${i + 1}: ${text}`, { className: "answer" }));
+	for (const text of ["Hạng", "Họ tên", "Thời gian nộp", "Điểm", "Tỷ lệ đúng"]) addText(head, "th", text, { className: "nowrap" });
+	texts.forEach((text, i) => addText(head, "th", `Câu ${i + 1}: ${text}`, { className: "answer" }));
 
 	const body = add(table, "tbody");
 	for (const r of rows) {
@@ -263,6 +273,11 @@ async function showResults(id) {
 	$("results").hidden = false;
 	window.scrollTo(0, 0);
 }
+
+// CSV theo ngôn ngữ đang chọn lúc bấm tải.
+$("csv").onclick = () => {
+	$("csv").search = `?lang=${lang}`;
+};
 
 // ---------- Đăng nhập và điều hướng ----------
 
@@ -287,6 +302,6 @@ api("/api/admin/session").then(
 	() => run(() => show("questions")),
 	(e) => {
 		showLogin();
-		if (e.status !== 401) $("error").textContent = e.message;
+		if (e.status !== 401) say($("error"), e.message);
 	},
 );

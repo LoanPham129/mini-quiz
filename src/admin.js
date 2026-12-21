@@ -196,10 +196,28 @@ function csvCell(value) {
 	return `"${text.replaceAll('"', '""')}"`;
 }
 
-async function exportCsv(env, id) {
+const CSV_TEXT = {
+	vi: {
+		head: ["Hạng", "Họ tên", "Thời gian nộp (GMT+7)", "Điểm", "Số câu", "Tỷ lệ đúng"],
+		question: (n, text) => `Câu ${n}: ${text}`,
+		correct: "đúng",
+		wrong: "sai",
+		file: "Kết quả",
+	},
+	zh: {
+		head: ["排名", "姓名", "提交时间（GMT+7）", "得分", "题数", "正确率"],
+		question: (n, text) => `第 ${n} 题：${text}`,
+		correct: "正确",
+		wrong: "错误",
+		file: "成绩",
+	},
+};
+
+async function exportCsv(request, env, id) {
+	const text = new URL(request.url).searchParams.get("lang") === "zh" ? CSV_TEXT.zh : CSV_TEXT.vi;
 	const { title, questions, rows } = await loadResults(env, id);
 	const table = [
-		["Hạng", "Họ tên", "Thời gian nộp (GMT+7)", "Điểm", "Số câu", "Tỷ lệ đúng", ...questions.map((q, i) => `Câu ${i + 1}: ${q}`)],
+		[...text.head, ...questions.map((q, i) => text.question(i + 1, q))],
 		...rows.map((r) => [
 			r.rank,
 			r.name,
@@ -207,7 +225,7 @@ async function exportCsv(env, id) {
 			r.score,
 			r.total,
 			r.percent,
-			...r.answers.map((a) => `${a.label} (${a.correct ? "đúng" : "sai"})`),
+			...r.answers.map((a) => `${a.label} (${a.correct ? text.correct : text.wrong})`),
 		]),
 	];
 	// \uFEFF giúp Excel đọc đúng tiếng Việt.
@@ -215,7 +233,7 @@ async function exportCsv(env, id) {
 	return new Response(csv, {
 		headers: {
 			"Content-Type": "text/csv; charset=utf-8",
-			"Content-Disposition": `attachment; filename="ket-qua-${id}.csv"; filename*=UTF-8''${encodeURIComponent(`Kết quả - ${title}.csv`).replaceAll("'", "%27")}`,
+			"Content-Disposition": `attachment; filename="ket-qua-${id}.csv"; filename*=UTF-8''${encodeURIComponent(`${text.file} - ${title}.csv`).replaceAll("'", "%27")}`,
 			"Cache-Control": "no-store",
 		},
 	});
@@ -250,7 +268,7 @@ export async function handleAdmin(request, env, [resource, id, action]) {
 		case "GET exams :id results":
 			return json(await loadResults(env, id));
 		case "GET exams :id csv":
-			return exportCsv(env, id);
+			return exportCsv(request, env, id);
 		default:
 			throw new HttpError(404, "Không tìm thấy.");
 	}

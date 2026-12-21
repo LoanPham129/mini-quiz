@@ -4,24 +4,25 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex">
-	<title>Bài thi</title>
+	<title data-vi>Bài thi</title>
 	<link rel="stylesheet" href="/app.css">
 </head>
 <body>
-	<h1 id="title">Đang tải đề thi...</h1>
+	<h1 id="title" data-vi>Đang tải đề thi...</h1>
 	<form id="exam" novalidate hidden>
-		<label class="field">Họ và tên
+		<label class="field"><span data-vi>Họ và tên</span>
 			<input type="text" id="name" maxlength="100" autocomplete="name">
 		</label>
 		<div id="questions"></div>
-		<button id="submit">Nộp bài</button>
+		<button id="submit" data-vi>Nộp bài</button>
 	</form>
 	<p id="error" class="error" role="alert"></p>
 	<section id="result" aria-live="polite"></section>
-	<button id="retry" type="button" class="plain" hidden>Làm lại</button>
+	<button id="retry" type="button" class="plain" data-vi hidden>Làm lại</button>
 
 	<script type="module">
 		import { $, add, api } from "/common.js";
+		import { say } from "/i18n.js";
 
 		const examUrl = `/api/exams/${encodeURIComponent(new URLSearchParams(location.search).get("id") || "0")}`;
 		let questions = [];
@@ -35,12 +36,16 @@
 			try {
 				const exam = await api(examUrl);
 				questions = exam.questions;
-				$("title").textContent = document.title = exam.title;
+				// Tên đề do quản trị viên đặt nên không dịch.
+				for (const el of [$("title"), document.querySelector("title")]) {
+					delete el.dataset.vi;
+					el.textContent = exam.title;
+				}
 				const firstText = questions.findIndex((q) => !q.options.length);
 				questions.forEach((q, i) => {
 					// Chỉ chia phần khi đề có cả hai loại câu.
-					if (firstText > 0 && i === 0) add($("questions"), "h2", "Phần 1: Trắc nghiệm");
-					if (firstText > 0 && i === firstText) add($("questions"), "h2", "Phần 2: Tự luận");
+					if (firstText > 0 && i === 0) say(add($("questions"), "h2"), "Phần 1: Trắc nghiệm");
+					if (firstText > 0 && i === firstText) say(add($("questions"), "h2"), "Phần 2: Tự luận");
 					const box = add($("questions"), "fieldset", "", { id: `q${q.id}` });
 					add(box, "legend", `${i + 1}. ${q.text}`);
 					q.options.forEach((text, value) => {
@@ -50,16 +55,16 @@
 					});
 					if (!q.options.length) {
 						const input = add(box, "input", "", { type: "text", name: q.id, maxLength: 500, autocomplete: "off" });
-						input.setAttribute("aria-label", "Câu trả lời");
+						say(input, "Câu trả lời", "aria-label");
 						// Tránh nộp bài ngoài ý muốn khi nhấn Enter lúc đang gõ.
 						input.addEventListener("keydown", (e) => e.key === "Enter" && e.preventDefault());
 					}
-					box.addEventListener("input",() => box.classList.remove("missing"));
+					box.addEventListener("input", () => box.classList.remove("missing"));
 				});
 				$("exam").hidden = false;
 			} catch (e) {
-				$("title").textContent = "Không mở được đề thi";
-				$("error").textContent = e.message;
+				say($("title"), "Không mở được đề thi");
+				say($("error"), e.message);
 			}
 		}
 
@@ -76,14 +81,14 @@
 		}
 
 		function showResult(r) {
-			add($("result"), "h2", `Điểm của ${r.name}: ${r.score}/${r.total}`);
-			if (!r.wrong.length) add($("result"), "p", "Bạn trả lời đúng tất cả!");
+			say(add($("result"), "h2"), `Điểm của ${r.name}: ${r.score}/${r.total}`);
+			if (!r.wrong.length) say(add($("result"), "p"), "Bạn trả lời đúng tất cả!");
 			for (const w of r.wrong) {
 				const box = add($("result"), "div", "", { className: "wrong" });
-				add(box, "h3", `Câu ${w.number}. ${w.text}`);
-				add(box, "p", `Bạn trả lời:${w.yourAnswer}`);
-				add(box, "p", `Đáp án đúng: ${w.correctAnswer}`);
-				add(box, "p", `Giải thích: ${w.explanation}`);
+				say(add(box, "h3"), `Câu ${w.number}. ${w.text}`);
+				say(add(box, "p"), `Bạn trả lời: ${w.yourAnswer}`);
+				say(add(box, "p"), `Đáp án đúng: ${w.correctAnswer}`);
+				say(add(box, "p"), `Giải thích: ${w.explanation}`);
 			}
 			$("retry").hidden = false;
 			$("result").scrollIntoView({ behavior: "smooth" });
@@ -91,7 +96,7 @@
 
 		$("exam").addEventListener("submit", async (event) => {
 			event.preventDefault();
-			$("error").textContent = "";
+			say($("error"), "");
 			const answers = {};
 			for (const input of document.querySelectorAll("#questions input:checked")) answers[input.name] = Number(input.value);
 			for (const input of document.querySelectorAll("#questions input[type=text]")) {
@@ -100,7 +105,7 @@
 
 			const missing = findMissing(answers);
 			if (missing) {
-				$("error").textContent = missing.message;
+				say($("error"), missing.message);
 				missing.first.focus();
 				return;
 			}
@@ -109,7 +114,7 @@
 			try {
 				showResult(await api(`${examUrl}/submissions`, "POST", { attemptId, name: $("name").value, answers }));
 			} catch (e) {
-				$("error").textContent = e.message;
+				say($("error"), e.message);
 				setLocked(false);
 			}
 		});

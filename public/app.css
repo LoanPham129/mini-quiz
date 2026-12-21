@@ -17,7 +17,8 @@ textarea { resize: vertical; }
 button, .button { display: inline-block; padding: .55rem 1.1rem; font: inherit; color: #fff; background: #1d5fbf; border: 1px solid #1d5fbf; border-radius: 8px; cursor: pointer; text-decoration: none; }
 button.plain, .button.plain { color: #1d5fbf; background: #fff; }
 button.danger { color: #b00020; background: #fff; border-color: #b00020; }
-button:disabled { opacity: .5; cursor: default; }
+button.lang { display: block; margin-left: auto; padding: .3rem .8rem; color: #1d5fbf; background: #fff; }
+button:disabled {opacity: .5; cursor: default; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .row.spread { justify-content: space-between; }
 

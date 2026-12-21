@@ -132,6 +132,11 @@ describe("tiêu chí 2: làm bài, xếp hạng, CSV", () => {
 			const start = [r.rank, r.name, r.submittedAt, r.score, r.total, r.percent].map((v) => `"${v}"`).join(",");
 			expect(lines[i + 1].startsWith(start)).toBe(true);
 		});
+
+		const zh = (await call("GET", `/admin/exams/${a}/csv?lang=zh`, undefined, { cookie })).data.trim().split("\r\n");
+		expect(zh).toHaveLength(4);
+		expect(zh[0].startsWith('"排名","姓名","提交时间（GMT+7）","得分","题数","正确率","第 1 题：')).toBe(true);
+		expect(zh[3]).toContain("(错误)");
 	});
 
 	it("nhắc khi thiếu tên hoặc bỏ trống câu, và không lưu lượt đó", async () => {
