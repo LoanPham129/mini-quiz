@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Mini Quiz</title>
+	<style>
+		body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+		fieldset { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid #cbd2d9; border-radius: 8px; }
+		legend { font-weight: 600; padding: 0 .25rem; }
+		label { display: block; padding: .4rem 0; cursor: pointer; }
+		button { padding: .7rem 1.5rem; font: inherit; color: #fff; background: #1d5fbf; border: 0; border-radius: 8px; cursor: pointer; }
+		button:disabled { opacity: .5; cursor: default; }
+		#error { color: #b00020; }
+		.wrong { border-left: 4px solid #b00020; padding-left: 1rem; margin: 1rem 0; }
+		.wrong h3, .wrong p { margin: .25rem 0; }
+	</style>
+</head>
+<body>
+	<h1>Mini Quiz</h1>
+	<form id="quiz">
+		<div id="questions">Đang tải câu hỏi...</div>
+		<button id="submit" disabled>Nộp bài</button>
+	</form>
+	<p id="error" role="alert"></p>
+	<section id="result" aria-live="polite"></section>
+
+	<script>
+		const $ = (id) => document.getElementById(id);
+
+		// Dùng textContent để nội dung luôn hiển thị dạng chữ, không bị chạy như HTML
+		function add(parent, tag, text = "") {
+			const el = document.createElement(tag);
+			el.textContent = text;
+			parent.append(el);
+			return el;
+		}
+
+		async function api(url, options) {
+			let res;
+			try {
+				res = await fetch(url, options);
+			} catch {
+				throw new Error("Không kết nối được máy chủ. Vui lòng thử lại.");
+			}
+			const data = await res.json().catch(() => null);
+			if (!res.ok || !data) throw new Error(data?.error || `Máy chủ gặp lỗi (${res.status}).`);
+			return data;
+		}
+
+		async function loadQuestions() {
+			try {
+				const questions = await api("/api/questions");
+				$("questions").textContent = "";
+				questions.forEach((q, i) => {
+					const box = add($("questions"), "fieldset");
+					add(box, "legend", `${i + 1}. ${q.text}`);
+					for (const [key, text] of Object.entries(q.options)) {
+						const label = add(box, "label");
+						const input = add(label, "input");
+						input.type = "radio";
+						input.name = q.id;
+						input.value = key;
+						label.append(" " + text);
+					}
+				});
+				$("submit").disabled = false;
+			} catch (e) {
+				$("questions").textContent = "";
+				$("error").textContent = e.message;
+			}
+		}
+
+		$("quiz").addEventListener("submit", async (event) => {
+			event.preventDefault();
+			$("error").textContent = "";
+			$("result").textContent = "";
+			$("submit").disabled = true;
+			try {
+				const answers = Object.fromEntries(new FormData($("quiz")));
+				const result = await api("/api/grade", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ answers }),
+				});
+				add($("result"), "h2", `Điểm: ${result.score}/${result.total}`);
+				if (result.wrong.length === 0) add($("result"), "p", "Bạn trả lời đúng tất cả!");
+				for (const w of result.wrong) {
+					const box = add($("result"), "div");
+					box.className = "wrong";
+					add(box, "h3", w.text);
+					add(box, "p", `Bạn chọn: ${w.yourAnswer}`);
+					add(box, "p", `Đáp án đúng: ${w.correctAnswer}`);
+					add(box, "p", `Giải thích: ${w.explanation}`);
+				}
+			} catch (e) {
+				$("error").textContent = e.message;
+			} finally {
+				$("submit").disabled = false;
+			}
+		});
+
+		loadQuestions();
+	</script>
+</body>
+</html>

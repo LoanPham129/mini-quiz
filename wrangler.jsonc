@@ -1,0 +1,13 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "mini-quiz",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	// Các tệp trong public/ được phục vụ trực tiếp; đường dẫn khác (/api/...) do src/index.js xử lý
+	"assets": {
+		"directory": "./public",
+	},
+	"observability": {
+		"enabled": true,
+	},
+}
