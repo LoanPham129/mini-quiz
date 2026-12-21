@@ -1,4 +1,11 @@
+import { isCorrect } from "./grading.js";
 import { HttpError, json, readJson, requireText } from "./http.js";
+
+// Trả về câu trả lời hợp lệ, hoặc null nếu chưa trả lời.
+function readAnswer(q, value) {
+	if (q.accepted) return typeof value === "string" && value.trim() ? requireText(value, "câu trả lời", 500) : null;
+	return Number.isInteger(value) && value >= 0 && value < q.options.length ? value : null;
+}
 
 async function loadPublished(env, id) {
 	const exam = await env.DB.prepare("SELECT title, questions FROM exams WHERE id = ? AND published_at IS NOT NULL")
@@ -10,7 +17,7 @@ async function loadPublished(env, id) {
 
 export async function getExam(env, id) {
 	const { title, questions } = await loadPublished(env, id);
-	// Không gửi đáp án và lời giải trước khi nộp bài.
+	// Không gửi đáp án và lời giải trước khi nộp bài. Câu tự luận có options rỗng.
 	return json({ title, questions: questions.map(({ id, text, options }) => ({ id, text, options })) });
 }
 
@@ -20,25 +27,23 @@ export async function submitExam(request, env, examId) {
 	const name = requireText(body.name, "họ tên", 100);
 
 	const given = Object(body.answers);
-	const missing = questions.flatMap((q, i) =>
-		Number.isInteger(given[q.id]) && given[q.id] >= 0 && given[q.id] < q.options.length ? [] : [i + 1],
-	);
+	const answers = questions.map((q) => readAnswer(q, given[q.id]));
+	const missing = answers.flatMap((a, i) => (a === null ? [i + 1] : []));
 	if (missing.length) throw new HttpError(400, `Bạn chưa trả lời câu ${missing.join(", ")}.`);
 
 	if (typeof body.attemptId !== "string" || !/^[a-f0-9-]{36}$/.test(body.attemptId)) {
 		throw new HttpError(400, "Mã lượt làm bài không hợp lệ. Vui lòng tải lại trang.");
 	}
 
-	const answers = questions.map((q) => given[q.id]);
 	const wrong = questions.flatMap((q, i) =>
-		answers[i] === q.answer
+		isCorrect(q, answers[i])
 			? []
 			: [
 					{
 						number: i + 1,
 						text: q.text,
-						yourAnswer: q.options[answers[i]],
-						correctAnswer: q.options[q.answer],
+						yourAnswer: q.accepted ? answers[i] : q.options[answers[i]],
+						correctAnswer: q.accepted ? q.accepted.join(" / ") : q.options[q.answer],
 						explanation: q.explanation,
 					},
 				],

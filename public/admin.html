@@ -31,12 +31,26 @@
 	<section id="questions" hidden>
 		<form id="question-form" class="card">
 			<h2 id="question-heading">Thêm câu hỏi</h2>
+			<label class="field">Loại câu hỏi
+				<select id="question-type">
+					<option value="choice">Trắc nghiệm</option>
+					<option value="text">Tự luận (máy tự chấm)</option>
+				</select>
+			</label>
 			<label class="field">Nội dung câu hỏi
 				<textarea id="question-text" rows="2" maxlength="1000" required></textarea>
 			</label>
-			<p class="field">Các lựa chọn (bấm nút tròn ở đáp án đúng)</p>
-			<div id="options"></div>
-			<button type="button" class="plain" id="add-option">Thêm lựa chọn</button>
+			<fieldset id="choice-fields" class="group">
+				<p class="field">Các lựa chọn (bấm nút tròn ở đáp án đúng)</p>
+				<div id="options"></div>
+				<button type="button" class="plain" id="add-option">Thêm lựa chọn</button>
+			</fieldset>
+			<fieldset id="text-fields" class="group">
+				<label class="field">Các đáp án được chấp nhận (mỗi dòng một đáp án)
+					<textarea id="question-accepted" rows="3" required></textarea>
+				</label>
+				<p class="muted">Máy bỏ qua hoa/thường, khoảng trắng và dấu câu khi so đáp án.</p>
+			</fieldset>
 			<label class="field">Lời giải
 				<textarea id="question-explanation" rows="2" maxlength="2000" required></textarea>
 			</label>

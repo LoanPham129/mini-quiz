@@ -36,7 +36,11 @@
 				const exam = await api(examUrl);
 				questions = exam.questions;
 				$("title").textContent = document.title = exam.title;
+				const firstText = questions.findIndex((q) => !q.options.length);
 				questions.forEach((q, i) => {
+					// Chỉ chia phần khi đề có cả hai loại câu.
+					if (firstText > 0 && i === 0) add($("questions"), "h2", "Phần 1: Trắc nghiệm");
+					if (firstText > 0 && i === firstText) add($("questions"), "h2", "Phần 2: Tự luận");
 					const box = add($("questions"), "fieldset", "", { id: `q${q.id}` });
 					add(box, "legend", `${i + 1}. ${q.text}`);
 					q.options.forEach((text, value) => {
@@ -44,7 +48,13 @@
 						add(label, "input", "", { type: "radio", name: q.id, value });
 						label.append(` ${text}`);
 					});
-					box.addEventListener("change", () => box.classList.remove("missing"));
+					if (!q.options.length) {
+						const input = add(box, "input", "", { type: "text", name: q.id, maxLength: 500, autocomplete: "off" });
+						input.setAttribute("aria-label", "Câu trả lời");
+						// Tránh nộp bài ngoài ý muốn khi nhấn Enter lúc đang gõ.
+						input.addEventListener("keydown", (e) => e.key === "Enter" && e.preventDefault());
+					}
+					box.addEventListener("input",() => box.classList.remove("missing"));
 				});
 				$("exam").hidden = false;
 			} catch (e) {
@@ -71,7 +81,7 @@
 			for (const w of r.wrong) {
 				const box = add($("result"), "div", "", { className: "wrong" });
 				add(box, "h3", `Câu ${w.number}. ${w.text}`);
-				add(box, "p", `Bạn chọn: ${w.yourAnswer}`);
+				add(box, "p", `Bạn trả lời:${w.yourAnswer}`);
 				add(box, "p", `Đáp án đúng: ${w.correctAnswer}`);
 				add(box, "p", `Giải thích: ${w.explanation}`);
 			}
@@ -84,6 +94,9 @@
 			$("error").textContent = "";
 			const answers = {};
 			for (const input of document.querySelectorAll("#questions input:checked")) answers[input.name] = Number(input.value);
+			for (const input of document.querySelectorAll("#questions input[type=text]")) {
+				if (input.value.trim()) answers[input.name] = input.value;
+			}
 
 			const missing = findMissing(answers);
 			if (missing) {

@@ -2,7 +2,9 @@ import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import schema from "../migrations/0001_init.sql?raw";
 import samples from "../migrations/0002_sample_questions.sql?raw";
+import textQuestions from "../migrations/0003_text_questions.sql?raw";
 import worker from "../src";
+import { isCorrect } from "../src/grading.js";
 
 const BASE = "http://example.com/api";
 
@@ -33,7 +35,7 @@ async function publish(cookie, title, questionIds) {
 }
 
 beforeAll(async () => {
-	for (const sql of [schema, samples]) {
+	for (const sql of [schema, samples, textQuestions]) {
 		const statements = sql.split(/;\s*(?:\r?\n|$)/).filter((s) => s.trim());
 		await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
 	}
@@ -63,6 +65,11 @@ describe("tiêu chí 1: câu hỏi và đề thi", () => {
 		{ text: "x", options: ["a", "b"], answer: 2, explanation: "x" },
 		{ text: "x", options: ["a", "b"], answer: null, explanation: "x" },
 		{ text: "x", options: ["a", "b"], answer: 0, explanation: "" },
+		{ text: "x", accepted: [], explanation: "x" },
+		{ text: "x", accepted: "a", explanation: "x" },
+		{ text: "x", accepted: ["a", " "], explanation: "x" },
+		{ text: "x", accepted: ["。"], explanation: "x" },
+		{ text: "x", accepted: ["a"], explanation: "" },
 	])("từ chối câu hỏi không hợp lệ %#", async (question) => {
 		expect((await call("POST", "/admin/questions", question, { cookie: await login() })).status).toBe(400);
 	});
@@ -151,6 +158,63 @@ describe("tiêu chí 2: làm bài, xếp hạng, CSV", () => {
 		await submit(id, '=HYPERLINK("x")', { 1: 1 });
 		const csv = (await call("GET", `/admin/exams/${id}/csv`, undefined, { cookie })).data;
 		expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+	});
+});
+
+describe("câu tự luận máy tự chấm", () => {
+	it.each([
+		["我会游泳。", " 我会 游泳 ", true],
+		["你会游泳吗？", "你会游泳吗?", true],
+		["2件", "２件", true],
+		["Hello", "hello!", true],
+		["5", "5.", true],
+		["我会游泳", "我不会游泳", false],
+		["1.5", "15", false],
+		["8:30", "830", false],
+		["-5", "5", false],
+	])("đáp án %s, trả lời %s: %s", (accepted, given, expected) => {
+		expect(isCorrect({ accepted: [accepted] }, given)).toBe(expected);
+	});
+
+	it("xếp sau phần trắc nghiệm, không lộ đáp án, chấm và xuất CSV", async () => {
+		const cookie = await login();
+		const q = { text: "Dịch: Tôi biết bơi.", accepted: ["我会游泳", "我能游泳"], explanation: "会 là biết." };
+		const { id } = (await call("POST", "/admin/questions", q, { cookie })).data;
+		const exam = await publish(cookie, "Đề hỗn hợp", [id, 1]);
+
+		const { questions } = (await call("GET", `/exams/${exam}`)).data;
+		expect(questions.map((x) => x.id)).toEqual([1, id]);
+		expect(questions[1]).toEqual({ id, text: q.text, options: [] });
+
+		expect(await submit(exam, "An", { 1: 1, [id]: "  " })).toMatchObject({
+			status: 400,
+			data: { error: "Bạn chưa trả lời câu 2." },
+		});
+		expect((await submit(exam, "An", { 1: 1, [id]: 0 })).status).toBe(400);
+		expect((await submit(exam, "An", { 1: 1, [id]: "我能游泳。" })).data).toMatchObject({ score: 2, wrong: [] });
+		expect((await submit(exam, "Bình", { 1: 1, [id]: "=1+1" })).data).toMatchObject({
+			score: 1,
+			wrong: [{ number: 2, yourAnswer: "=1+1", correctAnswer: "我会游泳 / 我能游泳", explanation: "会 là biết." }],
+		});
+
+		const { rows } = (await call("GET", `/admin/exams/${exam}/results`, undefined, { cookie })).data;
+		expect(rows.map((r) => [r.name, r.answers[1]])).toEqual([
+			["An", { label: "我能游泳。", correct: true }],
+			["Bình", { label: "=1+1", correct: false }],
+		]);
+		const csv = (await call("GET", `/admin/exams/${exam}/csv`, undefined, { cookie })).data;
+		expect(csv).toContain(`"我能游泳。 (đúng)"`);
+		expect(csv).toContain(`"'=1+1 (sai)"`);
+	});
+
+	it("đổi loại câu hỏi khi sửa", async () => {
+		const cookie = await login();
+		const text = { text: "x", accepted: ["a"], explanation: "x" };
+		const { id } = (await call("POST", "/admin/questions", text, { cookie })).data;
+		const choice = { text: "x", options: ["a", "b"], answer: 1, explanation: "x" };
+		await call("PUT", `/admin/questions/${id}`, choice, { cookie });
+		const list = (await call("GET", "/admin/questions", undefined, { cookie })).data;
+		expect(list.find((x) => x.id === id)).toMatchObject({ ...choice, accepted: null });
 	});
 });
 

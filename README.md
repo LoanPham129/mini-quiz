@@ -1,6 +1,6 @@
 # Mini Quiz
 
-Hệ thống thi trắc nghiệm cho đào tạo nội bộ, chạy trên Cloudflare Workers và D1.
+Hệ thống thi cho đào tạo nội bộ, chạy trên Cloudflare Workers và D1.
 公司内部培训考试系统，运行于 Cloudflare Workers 和 D1 数据库。
 
 | Trang / 页面 | Địa chỉ |
@@ -14,7 +14,7 @@ Hệ thống thi trắc nghiệm cho đào tạo nội bộ, chạy trên Cloudf
 **Người phụ trách đào tạo (培训负责人)**
 
 1. Mở `/admin` và đăng nhập.
-2. **Ngân hàng câu hỏi:** thêm, sửa, xóa câu hỏi. Mỗi câu có 2–6 lựa chọn, một đáp án đúng và lời giải.
+2. **Ngân hàng câu hỏi:** thêm, sửa, xóa câu hỏi. Câu trắc nghiệm có 2–6 lựa chọn và một đáp án đúng. Câu tự luận (简答题) có một hoặc nhiều đáp án được chấp nhận. Câu nào cũng cần lời giải.
 3. **Đề thi và kết quả:** đặt tên đề, chọn câu, lưu bản nháp rồi bấm **Phát hành**. Chép liên kết gửi cho nhân viên.
 4. Bấm **Xem kết quả** để xem từng lượt nộp, thứ hạng và **Xuất CSV**.
 
@@ -23,6 +23,7 @@ Hệ thống thi trắc nghiệm cho đào tạo nội bộ, chạy trên Cloudf
 ## Quy tắc / 规则
 
 - Đề đã phát hành không sửa hoặc xóa được. Nội dung được chụp lại lúc phát hành, nên sửa ngân hàng câu hỏi không làm đổi đề và điểm cũ.
+- Mỗi câu 1 điểm. Câu tự luận được máy so với các đáp án được chấp nhận, bỏ qua hoa/thường, khoảng trắng và dấu câu. Câu đúng nhưng viết khác các đáp án đó bị tính sai.
 - Mỗi lượt nộp được lưu riêng. Xếp hạng theo điểm, bằng điểm thì đồng hạng: 1, 1, 3.
 - Thời gian hiển thị theo GMT+7 (Việt Nam), sớm hơn 1 giờ so với đồng hồ Malaysia.
 - Nhân viên không cần tài khoản: ai có liên kết đều làm bài được, và họ tên do người làm tự nhập.
@@ -35,6 +36,7 @@ Hệ thống thi trắc nghiệm cho đào tạo nội bộ, chạy trên Cloudf
 | `src/auth.js` | Đăng nhập, phiên làm việc 8 giờ, khóa 15 phút sau 10 lần sai |
 | `src/admin.js` | Câu hỏi, đề thi, kết quả, CSV |
 | `src/exam.js` | Phát đề (không kèm đáp án), chấm và lưu bài |
+| `src/grading.js` | So câu trả lời với đáp án |
 | `src/quiz.js` | Bài mẫu ban đầu |
 | `public/` | Giao diện HTML/CSS/JS thuần |
 | `migrations/` | Cấu trúc cơ sở dữ liệu và 6 câu hỏi mẫu |

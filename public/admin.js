@@ -76,14 +76,25 @@ function updateOptions() {
 	$("add-option").disabled = rows.length >= 6;
 }
 
+// Tắt nhóm ô đang ẩn để trình duyệt không bắt điền chúng.
+function updateType() {
+	const isText = $("question-type").value === "text";
+	$("choice-fields").hidden = $("choice-fields").disabled = isText;
+	$("text-fields").hidden = $("text-fields").disabled = !isText;
+}
+
 function fillQuestionForm(q) {
 	editingQuestion = q?.id ?? null;
 	$("question-heading").textContent = q ? "Sửa câu hỏi" : "Thêm câu hỏi";
 	$("question-cancel").hidden = !q;
 	$("question-text").value = q?.text ?? "";
 	$("question-explanation").value = q?.explanation ?? "";
+	$("question-type").value = q?.accepted ? "text" : "choice";
+	$("question-accepted").value = q?.accepted?.join("\n") ?? "";
 	$("options").textContent = "";
-	(q?.options ?? ["", "", ""]).forEach((text, i) => addOption(text, i === q?.answer));
+	const options = q && !q.accepted ? q.options : ["", "", ""];
+	options.forEach((text, i) => addOption(text, !q?.accepted && i === q?.answer));
+	updateType();
 }
 
 async function loadQuestions() {
@@ -96,7 +107,8 @@ async function loadQuestions() {
 		q.options.forEach((o, i) =>
 			add(card, "p", `${LETTERS[i]}. ${o}${i === q.answer ? " ✓" : ""}`, { className: i === q.answer ? "correct" : "" }),
 		);
-		add(card, "p", `Lời giải: ${q.explanation}`, { className: "muted" });
+		if (q.accepted) add(card, "p", `Tự luận, chấp nhận: ${q.accepted.join(" / ")}`, { className: "correct" });
+		add(card, "p", `Lời giải:${q.explanation}`, { className: "muted" });
 		const actions = add(card, "div", "", { className: "row" });
 		button(actions, "Sửa", "plain", () => {
 			fillQuestionForm(q);
@@ -114,17 +126,19 @@ async function loadQuestions() {
 	}
 }
 
-$("add-option").onclick = () => addOption();
+$("question-type").onchange = updateType;
+$("add-option").onclick =() => addOption();
 $("question-cancel").onclick = () => fillQuestionForm();
 $("question-form").onsubmit = (event) => {
 	event.preventDefault();
 	const rows = [...$("options").children];
-	const body = {
-		text: $("question-text").value,
-		options: rows.map((row) => row.children[1].value),
-		answer: rows.findIndex((row) => row.children[0].checked),
-		explanation: $("question-explanation").value,
-	};
+	const body = { text: $("question-text").value, explanation: $("question-explanation").value };
+	if ($("question-type").value === "text") {
+		body.accepted = $("question-accepted").value.split("\n").filter((line) => line.trim());
+	} else {
+		body.options = rows.map((row) => row.children[1].value);
+		body.answer = rows.findIndex((row) => row.children[0].checked);
+	}
 	run(async () => {
 		if (editingQuestion) await api(`/api/admin/questions/${editingQuestion}`, "PUT", body);
 		else await api("/api/admin/questions", "POST", body);
@@ -154,7 +168,7 @@ function fillExamForm(exam) {
 			checked: !!exam?.questionIds.includes(q.id),
 			onchange: updatePicked,
 		});
-		label.append(` ${q.text}`);
+		label.append(` ${q.text}${q.accepted ? " (tự luận)" : ""}`);
 	}
 	updatePicked();
 }

@@ -1,9 +1,11 @@
+import { isCorrect, normalizeAnswer } from "./grading.js";
 import { HttpError, json, readJson, requireText } from "./http.js";
 
 // ---------- Ngân hàng câu hỏi ----------
 
 function parseQuestion(body) {
 	const text = requireText(body.text, "nội dung câu hỏi", 1000);
+	if (body.accepted) return parseTextQuestion(body, text);
 	if (!Array.isArray(body.options) || body.options.length < 2 || body.options.length > 6) {
 		throw new HttpError(400, "Mỗi câu cần từ 2 đến 6 lựa chọn.");
 	}
@@ -13,21 +15,31 @@ function parseQuestion(body) {
 		throw new HttpError(400, "Vui lòng chọn một đáp án đúng.");
 	}
 	const explanation = requireText(body.explanation, "lời giải", 2000);
-	return [text, JSON.stringify(options), body.answer, explanation];
+	return [text, JSON.stringify(options), body.answer, explanation, null];
 }
 
-const toQuestion = (row) => ({ ...row, options: JSON.parse(row.options) });
+function parseTextQuestion(body, text) {
+	if (!Array.isArray(body.accepted) || !body.accepted.length || body.accepted.length > 20) {
+		throw new HttpError(400, "Câu tự luận cần từ 1 đến 20 đáp án được chấp nhận.");
+	}
+	const accepted = body.accepted.map((a) => requireText(a, "đáp án được chấp nhận", 500));
+	if (!accepted.every(normalizeAnswer)) throw new HttpError(400, "Đáp án không được chỉ gồm dấu câu.");
+	const explanation = requireText(body.explanation, "lời giải", 2000);
+	return [text, "[]", 0, explanation, JSON.stringify(accepted)];
+}
+
+const toQuestion = (row) => ({ ...row, options: JSON.parse(row.options), accepted: JSON.parse(row.accepted) });
 
 async function listQuestions(env) {
 	const { results } = await env.DB.prepare(
-		"SELECT id, text, options, answer, explanation FROM questions ORDER BY id DESC",
+		"SELECT id, text, options, answer, explanation, accepted FROM questions ORDER BY id DESC",
 	).all();
 	return json(results.map(toQuestion));
 }
 
 async function createQuestion(request, env) {
 	const { id } = await env.DB.prepare(
-		"INSERT INTO questions (text, options, answer, explanation) VALUES (?, ?, ?, ?) RETURNING id",
+		"INSERT INTO questions (text, options, answer, explanation, accepted) VALUES (?, ?, ?, ?, ?) RETURNING id",
 	)
 		.bind(...parseQuestion(await readJson(request)))
 		.first();
@@ -36,7 +48,7 @@ async function createQuestion(request, env) {
 
 async function updateQuestion(request, env, id) {
 	const { meta } = await env.DB.prepare(
-		"UPDATE questions SET text = ?, options = ?, answer = ?, explanation = ? WHERE id = ?",
+		"UPDATE questions SET text = ?, options = ?, answer = ?, explanation = ?, accepted = ? WHERE id = ?",
 	)
 		.bind(...parseQuestion(await readJson(request)), id)
 		.run();
@@ -61,7 +73,7 @@ async function deleteQuestion(env, id) {
 
 async function questionsByIds(env, ids) {
 	const { results } = await env.DB.prepare(
-		`SELECT id, text, options, answer, explanation FROM questions
+		`SELECT id, text, options, answer, explanation, accepted FROM questions
 		 WHERE id IN (SELECT value FROM json_each(?))`,
 	)
 		.bind(JSON.stringify(ids))
@@ -79,8 +91,10 @@ async function parseExam(request, env) {
 		throw new HttpError(400, "Vui lòng chọn từ 1 đến 100 câu hỏi.");
 	}
 	if (new Set(ids).size !== ids.length) throw new HttpError(400, "Một câu chỉ được chọn một lần.");
-	await questionsByIds(env, ids);
-	return [title, JSON.stringify(ids)];
+	// Phần trắc nghiệm trước, phần tự luận sau.
+	const questions = await questionsByIds(env, ids);
+	const ordered = [...questions.filter((q) => !q.accepted), ...questions.filter((q) => q.accepted)];
+	return [title, JSON.stringify(ordered.map((q) => q.id))];
 }
 
 async function listExams(env) {
@@ -167,9 +181,9 @@ async function loadResults(env, id) {
 			score: r.score,
 			total: r.total,
 			percent: `${Math.round((r.score / r.total) * 1000) / 10}%`,
-			answers: JSON.parse(r.answers).map((choice, i) => ({
-				label: `${"ABCDEF"[choice]}. ${questions[i].options[choice]}`,
-				correct: choice === questions[i].answer,
+			answers: JSON.parse(r.answers).map((answer, i) => ({
+				label: questions[i].accepted ? answer : `${"ABCDEF"[answer]}. ${questions[i].options[answer]}`,
+				correct: isCorrect(questions[i], answer),
 			})),
 		})),
 	};
