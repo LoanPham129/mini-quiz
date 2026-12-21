@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>Bài thi</title>
+	<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+	<h1 id="title">Đang tải đề thi...</h1>
+	<form id="exam" novalidate hidden>
+		<label class="field">Họ và tên
+			<input type="text" id="name" maxlength="100" autocomplete="name">
+		</label>
+		<div id="questions"></div>
+		<button id="submit">Nộp bài</button>
+	</form>
+	<p id="error" class="error" role="alert"></p>
+	<section id="result" aria-live="polite"></section>
+	<button id="retry" type="button" class="plain" hidden>Làm lại</button>
+
+	<script type="module">
+		import { $, add, api } from "/common.js";
+
+		const examUrl = `/api/exams/${encodeURIComponent(new URLSearchParams(location.search).get("id") || "0")}`;
+		let questions = [];
+		let attemptId = crypto.randomUUID();
+
+		function setLocked(locked) {
+			for (const el of $("exam").elements) el.disabled = locked;
+		}
+
+		async function load() {
+			try {
+				const exam = await api(examUrl);
+				questions = exam.questions;
+				$("title").textContent = document.title = exam.title;
+				questions.forEach((q, i) => {
+					const box = add($("questions"), "fieldset", "", { id: `q${q.id}` });
+					add(box, "legend", `${i + 1}. ${q.text}`);
+					q.options.forEach((text, value) => {
+						const label = add(box, "label");
+						add(label, "input", "", { type: "radio", name: q.id, value });
+						label.append(` ${text}`);
+					});
+					box.addEventListener("change", () => box.classList.remove("missing"));
+				});
+				$("exam").hidden = false;
+			} catch (e) {
+				$("title").textContent = "Không mở được đề thi";
+				$("error").textContent = e.message;
+			}
+		}
+
+		// Trả về câu nhắc và ô đầu tiên cần bổ sung, hoặc null nếu đã điền đủ.
+		function findMissing(answers) {
+			const missing = questions.flatMap((q, i) => (q.id in answers ? [] : [i]));
+			missing.forEach((i) => $(`q${questions[i].id}`).classList.add("missing"));
+			const messages = [];
+			if (!$("name").value.trim()) messages.push("Vui lòng nhập họ tên.");
+			if (missing.length) messages.push(`Bạn chưa trả lời câu ${missing.map((i) => i + 1).join(", ")}.`);
+			if (!messages.length) return null;
+			const first = $("name").value.trim() ? $(`q${questions[missing[0]].id}`).querySelector("input") : $("name");
+			return { message: messages.join(" "), first };
+		}
+
+		function showResult(r) {
+			add($("result"), "h2", `Điểm của ${r.name}: ${r.score}/${r.total}`);
+			if (!r.wrong.length) add($("result"), "p", "Bạn trả lời đúng tất cả!");
+			for (const w of r.wrong) {
+				const box = add($("result"), "div", "", { className: "wrong" });
+				add(box, "h3", `Câu ${w.number}. ${w.text}`);
+				add(box, "p", `Bạn chọn: ${w.yourAnswer}`);
+				add(box, "p", `Đáp án đúng: ${w.correctAnswer}`);
+				add(box, "p", `Giải thích: ${w.explanation}`);
+			}
+			$("retry").hidden = false;
+			$("result").scrollIntoView({ behavior: "smooth" });
+		}
+
+		$("exam").addEventListener("submit", async (event) => {
+			event.preventDefault();
+			$("error").textContent = "";
+			const answers = {};
+			for (const input of document.querySelectorAll("#questions input:checked")) answers[input.name] = Number(input.value);
+
+			const missing = findMissing(answers);
+			if (missing) {
+				$("error").textContent = missing.message;
+				missing.first.focus();
+				return;
+			}
+
+			setLocked(true);
+			try {
+				showResult(await api(`${examUrl}/submissions`, "POST", { attemptId, name: $("name").value, answers }));
+			} catch (e) {
+				$("error").textContent = e.message;
+				setLocked(false);
+			}
+		});
+
+		$("retry").addEventListener("click", () => {
+			const name = $("name").value;
+			$("exam").reset();
+			$("name").value = name;
+			attemptId = crypto.randomUUID();
+			$("result").textContent = "";
+			$("retry").hidden = true;
+			setLocked(false);
+			window.scrollTo({ top: 0, behavior: "smooth" });
+		});
+
+		load();
+	</script>
+</body>
+</html>

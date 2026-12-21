@@ -7,6 +7,15 @@
 	"assets": {
 		"directory": "./public",
 	},
+	// Lưu câu hỏi, đề thi, kết quả và phiên đăng nhập
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mini-quiz-db",
+			"database_id": "7a5a729b-5f8d-429b-8164-2e67a6647efd",
+			"migrations_dir": "migrations",
+		},
+	],
 	"observability": {
 		"enabled": true,
 	},

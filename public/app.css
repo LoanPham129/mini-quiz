@@ -1,0 +1,48 @@
+/* Dùng chung cho exam.html và admin.html */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+body.wide { max-width: 1000px; }
+h1, h2, h3 { line-height: 1.25; }
+
+fieldset, .card { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid #cbd2d9; border-radius: 8px; min-width: 0; }
+fieldset.missing { border-color: #b00020; }
+legend { font-weight: 600; padding: 0 .25rem; }
+label { display: block; padding: .4rem 0; cursor: pointer; }
+.field { font-weight: 600; }
+input[type="text"], input[type="password"], textarea { display: block; width: 100%; margin-top: .25rem; padding: .55rem .7rem; font: inherit; font-weight: 400; border: 1px solid #9aa5b1; border-radius: 6px; }
+textarea { resize: vertical; }
+
+button, .button { display: inline-block; padding: .55rem 1.1rem; font: inherit; color: #fff; background: #1d5fbf; border: 1px solid #1d5fbf; border-radius: 8px; cursor: pointer; text-decoration: none; }
+button.plain, .button.plain { color: #1d5fbf; background: #fff; }
+button.danger { color: #b00020; background: #fff; border-color: #b00020; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.row.spread { justify-content: space-between; }
+
+.error { color: #b00020; }
+.notice { color: #1b6e3c; }
+.muted { color: #52606d; }
+.wrong { border-left: 4px solid #b00020; padding-left: 1rem; margin: 1rem 0; }
+.wrong h3, .wrong p, .card h3, .card p { margin: .25rem 0; overflow-wrap: anywhere; }
+
+nav { border-bottom: 1px solid #cbd2d9; padding-bottom: .75rem; margin-bottom: 1.5rem; }
+nav button[aria-current="page"] { color: #fff; background: #1d5fbf; }
+.option { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; }
+.option input[type="text"] { margin: 0; }
+.option button { flex: none; }
+.correct { font-weight: 600; color: #1b6e3c; }
+.badge { padding: .1rem .5rem; font-size: .85rem; border-radius: 999px; background: #e4e7eb; }
+.badge.live { color: #1b6e3c; background: #dff5e6; }
+.link { overflow-wrap: anywhere; }
+.picker { max-height: 20rem; overflow-y: auto; }
+
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .5rem .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid #cbd2d9; }
+th { background: #f5f7fa; }
+.nowrap { white-space: nowrap; }
+.answer { min-width: 11rem; }
+
+dialog { max-width: 26rem; border: 1px solid #cbd2d9; border-radius: 8px; }
+dialog::backdrop { background: rgb(0 0 0 / .4); }

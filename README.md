@@ -1,23 +1,44 @@
 # Mini Quiz
 
-Website trắc nghiệm 3 câu, máy chủ chấm điểm, chạy trên Cloudflare Workers.
-三道单选题的答题网站，由后端判分，部署在 Cloudflare Workers。
+Hệ thống thi trắc nghiệm cho đào tạo nội bộ, chạy trên Cloudflare Workers và D1.
+公司内部培训考试系统，运行于 Cloudflare Workers 和 D1 数据库。
 
-**Website / 网址:** https://mini-quiz.loanpham129.workers.dev
+| Trang / 页面 | Địa chỉ |
+|---|---|
+| Quản trị / 管理后台 | https://mini-quiz.loanpham129.workers.dev/admin |
+| Bài thi / 考试 | `/exam?id=<mã đề>`, lấy trong trang quản trị sau khi phát hành |
+| Bài mẫu ban đầu / 原答题页 | https://mini-quiz.loanpham129.workers.dev |
 
-## Chức năng / 功能
+## Cách dùng / 使用方法
 
-- `GET /api/questions`: chỉ trả về mã câu hỏi, nội dung và các lựa chọn, không có đáp án.
-- `POST /api/grade`: nhận bài làm, chấm ở máy chủ, trả về điểm và giải thích câu sai.
-- Mỗi câu 1 điểm. Nếu còn câu trống, trang nhắc người dùng trả lời đủ.
-- v2: nút **Làm lại** xóa lựa chọn, điểm, giải thích và lời nhắc cũ.
+**Người phụ trách đào tạo (培训负责人)**
+
+1. Mở `/admin` và đăng nhập.
+2. **Ngân hàng câu hỏi:** thêm, sửa, xóa câu hỏi. Mỗi câu có 2–6 lựa chọn, một đáp án đúng và lời giải.
+3. **Đề thi và kết quả:** đặt tên đề, chọn câu, lưu bản nháp rồi bấm **Phát hành**. Chép liên kết gửi cho nhân viên.
+4. Bấm **Xem kết quả** để xem từng lượt nộp, thứ hạng và **Xuất CSV**.
+
+**Nhân viên (员工):** mở liên kết, nhập họ tên, trả lời hết rồi nộp bài. Kết quả và lời giải câu sai hiện ngay. Bấm **Làm lại** để làm lượt mới.
+
+## Quy tắc / 规则
+
+- Đề đã phát hành không sửa hoặc xóa được. Nội dung được chụp lại lúc phát hành, nên sửa ngân hàng câu hỏi không làm đổi đề và điểm cũ.
+- Mỗi lượt nộp được lưu riêng. Xếp hạng theo điểm, bằng điểm thì đồng hạng: 1, 1, 3.
+- Thời gian hiển thị theo GMT+7 (Việt Nam), sớm hơn 1 giờ so với đồng hồ Malaysia.
+- Nhân viên không cần tài khoản: ai có liên kết đều làm bài được, và họ tên do người làm tự nhập.
+
+## Cấu trúc / 代码结构
 
 | Tệp | Nội dung |
 |---|---|
-| `src/index.js` | API, câu hỏi, đáp án và chấm điểm |
-| `public/index.html` | Giao diện bằng HTML/CSS/JS thuần |
-| `test/index.spec.js` | Kiểm tra tự động cho API |
-| `wrangler.jsonc` | Cấu hình Cloudflare |
+| `src/index.js` | Định tuyến và chặn truy cập quản trị khi chưa đăng nhập |
+| `src/auth.js` | Đăng nhập, phiên làm việc 8 giờ, khóa 15 phút sau 10 lần sai |
+| `src/admin.js` | Câu hỏi, đề thi, kết quả, CSV |
+| `src/exam.js` | Phát đề (không kèm đáp án), chấm và lưu bài |
+| `src/quiz.js` | Bài mẫu ban đầu |
+| `public/` | Giao diện HTML/CSS/JS thuần |
+| `migrations/` | Cấu trúc cơ sở dữ liệu và 6 câu hỏi mẫu |
+| `test/` | Kiểm tra tự động |
 
 ## Phiên bản môi trường / 环境版本
 
@@ -47,11 +68,12 @@ winget install --id Microsoft.VCRedist.2015+.x64 -e
 
 ## Chạy trên máy / 本地运行
 
+Chép `.dev.vars.example` thành `.dev.vars`. Tệp này chứa mật khẩu quản trị chỉ dùng khi chạy trên máy.
+
 ```
+npx wrangler d1 migrations apply mini-quiz-db --local
 npx wrangler dev
 ```
-
-Mở địa chỉ hiện trong Terminal, thường là http://localhost:8787. Nhấn `Ctrl+C` để dừng.
 
 Chạy kiểm tra tự động:
 
@@ -61,33 +83,40 @@ npx vitest run
 
 ## Triển khai / 部署
 
-Cần một tài khoản Cloudflare miễn phí đã xác minh email.
+Lần đầu:
 
 ```
 npx wrangler login
-npx wrangler deploy
+npx wrangler d1 create mini-quiz-db --location apac
 ```
 
-Lần đầu, Wrangler có thể hỏi tên miền phụ `workers.dev`. Nếu muốn dùng Chrome thay cho trình duyệt mặc định, chạy `npx wrangler login --browser=false` rồi dán link vào Chrome.
+Ghi `database_id` nhận được vào `d1_databases` trong `wrangler.jsonc`, rồi chạy:
+
+```
+npx wrangler d1 migrations apply mini-quiz-db --remote
+npx wrangler deploy
+npx wrangler secret put ADMIN_PASSWORD
+```
+
+Lệnh cuối yêu cầu nhập mật khẩu quản trị. Hãy dùng mật khẩu dài và riêng biệt, không ghi vào mã nguồn. Chạy lại lệnh này để đổi mật khẩu; mọi phiên đăng nhập cũ sẽ bị hủy.
+
+Các lần sau chỉ cần `npx wrangler deploy`. Nếu có tệp mới trong `migrations/`, chạy lệnh `migrations apply` trước. Dữ liệu nằm trong D1 nên deploy lại không làm mất lịch sử.
 
 ## Kiểm chứng gợi ý của Claude / 如何验证 Claude 的建议
 
-Claude viết code và hướng dẫn các bước. Câu hỏi và đáp án đúng do tôi đưa ra, Claude thêm đáp án nhiễu và phần giải thích. Các gợi ý được kiểm chứng bằng cách chạy thật:
+Claude viết code và hướng dẫn các bước. Các gợi ý được kiểm chứng bằng cách chạy thật, không chỉ đọc code:
 
-| Điều cần kiểm chứng | Cách kiểm chứng | Kết quả |
-|---|---|---|
-| API không lộ đáp án | F12 → Network → `questions` → Response | Chỉ có `id`, `text`, `options` |
-| Đúng hết được điểm tối đa | Chọn B, A, C | 3/3 |
-| Sai một câu mất 1 điểm | Chọn sai một câu rồi nộp | 2/3 và hiện giải thích |
-| Nhắc khi bỏ trống | Nộp khi chưa trả lời | HTTP 400 và hiện lời nhắc |
-| Nút Làm lại | Nộp bài rồi bấm **Làm lại** | Lựa chọn và kết quả cũ bị xóa |
-| API từ chối dữ liệu sai | `npx vitest run` | 8/8 bài kiểm tra đạt |
-| Bản trên mạng hoạt động | Mở link bằng cửa sổ ẩn danh, thử lại | Giống bản chạy trên máy |
+| Điều cần kiểm chứng | Cách kiểm chứng |
+|---|---|
+| Thêm, sửa, xóa câu hỏi | Tạo một câu thử trong `/admin`, sửa rồi xóa |
+| Hai đề tách biệt | Phát hành đề A và B, mỗi đề 3 câu khác nhau, mở từng liên kết |
+| Không lộ đáp án trước khi nộp | F12 → Network, xem phản hồi `/api/exams/<mã đề>`: chỉ có `id`, `text`, `options` |
+| Chấm điểm và xếp hạng | Đề A: An 3/3, Bình 2/3 rồi 3/3. Kết quả phải là hạng 1, 1, 3 và 66.7% |
+| CSV khớp trang quản trị | Xuất CSV đề A, so họ tên, giờ, điểm, tỷ lệ và hạng |
+| Phân quyền | Mở `/api/admin/exams` khi chưa đăng nhập: phải nhận lỗi 401 |
+| Lịch sử còn nguyên | Đăng xuất, đăng nhập lại, deploy lại rồi xem kết quả |
+| Trang cũ còn hoạt động | Làm bài, xem lời giải và bấm Làm lại ở trang chủ |
 
-Lỗi đã gặp và cách xử lý:
+`npx vitest run` tự động kiểm tra các điểm trên ở phía máy chủ, trừ việc deploy lại.
 
-- `wrangler dev` không khởi động (mã `0xC0000135`): máy thiếu Visual C++ Runtime, cài xong thì chạy được.
-- `Could not detect a directory containing static files`: chạy `deploy` sai thư mục, cần vào `mini-quiz` trước.
-- `ERR_SSL_VERSION_OR_CIPHER_MISMATCH` ngay sau lần deploy đầu: tên miền phụ mới chưa sẵn sàng, đợi vài phút thì mở được.
-
-Kho Git không chứa khóa bí mật. Các tệp `.env*` và `.dev.vars*` đã được `.gitignore` loại trừ.
+Kho Git không chứa mật khẩu thật hay dữ liệu nhân viên. Các tệp `.env*` và `.dev.vars*` đã được `.gitignore` loại trừ, trừ tệp ví dụ.

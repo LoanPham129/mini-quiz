@@ -1,0 +1,3 @@
+# Chỉ dùng khi chạy trên máy: chép tệp này thành .dev.vars
+# Trên Cloudflare, đặt mật khẩu riêng bằng: npx wrangler secret put ADMIN_PASSWORD
+ADMIN_PASSWORD="local-test-only"

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>Quản trị Mini Quiz</title>
+	<link rel="stylesheet" href="/app.css">
+</head>
+<body class="wide">
+	<h1>Quản trị Mini Quiz</h1>
+
+	<form id="login" hidden>
+		<label class="field">Mật khẩu quản trị
+			<input type="password" id="password" autocomplete="current-password" required>
+		</label>
+		<button>Đăng nhập</button>
+	</form>
+
+	<nav id="nav" class="row spread" hidden>
+		<div class="row">
+			<button type="button" class="plain" data-view="questions">Ngân hàng câu hỏi</button>
+			<button type="button" class="plain" data-view="exams">Đề thi và kết quả</button>
+		</div>
+		<button type="button" class="plain" id="logout">Đăng xuất</button>
+	</nav>
+
+	<p id="error" class="error" role="alert"></p>
+	<p id="notice" class="notice" role="status"></p>
+
+	<section id="questions" hidden>
+		<form id="question-form" class="card">
+			<h2 id="question-heading">Thêm câu hỏi</h2>
+			<label class="field">Nội dung câu hỏi
+				<textarea id="question-text" rows="2" maxlength="1000" required></textarea>
+			</label>
+			<p class="field">Các lựa chọn (bấm nút tròn ở đáp án đúng)</p>
+			<div id="options"></div>
+			<button type="button" class="plain" id="add-option">Thêm lựa chọn</button>
+			<label class="field">Lời giải
+				<textarea id="question-explanation" rows="2" maxlength="2000" required></textarea>
+			</label>
+			<div class="row">
+				<button>Lưu câu hỏi</button>
+				<button type="button" class="plain" id="question-cancel" hidden>Hủy sửa</button>
+			</div>
+		</form>
+		<h2 id="question-count"></h2>
+		<div id="question-list"></div>
+	</section>
+
+	<section id="exams" hidden>
+		<form id="exam-form" class="card">
+			<h2 id="exam-heading">Tạo đề thi</h2>
+			<label class="field">Tên đề
+				<input type="text" id="exam-title" maxlength="200" required>
+			</label>
+			<p class="field">Chọn câu hỏi (<span id="picked">0</span> câu)</p>
+			<div id="picker" class="picker"></div>
+			<div class="row">
+				<button>Lưu bản nháp</button>
+				<button type="button" class="plain" id="exam-cancel" hidden>Hủy sửa</button>
+			</div>
+		</form>
+		<h2>Danh sách đề</h2>
+		<div id="exam-list"></div>
+	</section>
+
+	<section id="results" hidden>
+		<button type="button" class="plain" id="back">← Danh sách đề</button>
+		<h2 id="results-title"></h2>
+		<div class="row spread">
+			<p id="results-count" class="muted"></p>
+			<a id="csv" class="button" download>Xuất CSV</a>
+		</div>
+		<div id="results-table" class="table"></div>
+	</section>
+
+	<dialog id="confirm">
+		<p id="confirm-text"></p>
+		<form method="dialog" class="row">
+			<button id="confirm-yes" value="yes"></button>
+			<button class="plain" value="no">Không</button>
+		</form>
+	</dialog>
+
+	<script type="module" src="/admin.js"></script>
+</body>
+</html>
